@@ -1,5 +1,18 @@
 # Karaköy FPS karşılaştırması
 
+## Canlı Karaköy FPS · yayın sonrası
+
+13 Aralık 2026. Canlı V1 `9042e9b` ve canlı V2 `56d6551`. Aynı Karaköy kamera rotası, Apple M1 MacBook Air, Chrome 158, ANGLE Metal, 1280 × 800 ve DPR 1. Her sürümde 10 saniye ısınma sonrası üç kez 20 saniye ölçüldü. Tablodaki her değer üç koşunun ortancası. Uçuş kamerası ve ölçüm araçları sadece test oturumunda çalıştı.
+
+| Sürüm | Medyan FPS | En yavaş %1 FPS | Eş açı |
+|---|---:|---:|---|
+| Canlı V1 | 62,5 | 54,2 | [Karaköy](screenshots/karakoy-fps-live-v1.png) |
+| Canlı V2 | 62,5 | 47,8 | [Karaköy](screenshots/karakoy-fps-live-v2.png) |
+
+En yavaş %1 sonucunda V1 6,4 FPS önde. Tam FPS rubriği ikinci rotayı ve fiziksel mobil cihazı kapsar. Canlı rubrik toplamı V1 için **32,5/80**, V2 için **53,5/80**. [Ham ölçümler](karakoy-fps-live.json)
+
+## Yayın öncesi yerel karşılaştırma
+
 13 Aralık 2026. Aynı Karaköy yaklaşması, Apple M1 MacBook Air, Chrome 158, ANGLE Metal ve 1280 × 800. Her yapı için aynı yerel statik sunucu ayarlarıyla üç koşu alındı. Her koşuda 10 saniye ısınma ve 20 saniye ölçüm kullanıldı. Tablodaki FPS değerleri üç koşunun ortancası.
 
 | Sürüm | Medyan FPS | En yavaş %1 FPS | Tepe üçgen | Eş açı | Ham ölçüm |

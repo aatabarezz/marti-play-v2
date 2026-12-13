@@ -2,7 +2,18 @@
 
 13 Aralık 2026, İstanbul saati. V1 `9042e9b`, V2 Pages `a127a32`, dünya verisi `6dac6d11a822c02b`. [Rubrik](rubric-method.md) · [V1](https://aatabarezz.github.io/marti-play/) · [V2](https://aatabarezz.github.io/marti-play-v2/)
 
-## Karaköy performans güncellemesi
+## Canlı Karaköy FPS · yayın sonrası
+
+13 Aralık 2026. Canlı V1 `9042e9b` ve canlı V2 `56d6551`. Aynı Karaköy kamera rotası, Apple M1 MacBook Air, Chrome 158, ANGLE Metal, 1280 × 800 ve DPR 1. Her sürümde 10 saniye ısınma sonrası üç kez 20 saniye ölçüldü. Tablodaki her değer üç koşunun ortancası. Uçuş kamerası ve ölçüm araçları sadece test oturumunda çalıştı.
+
+| Sürüm | Medyan FPS | En yavaş %1 FPS | Eş açı |
+|---|---:|---:|---|
+| Canlı V1 | 62,5 | 54,2 | [Karaköy](screenshots/karakoy-fps-live-v1.png) |
+| Canlı V2 | 62,5 | 47,8 | [Karaköy](screenshots/karakoy-fps-live-v2.png) |
+
+En yavaş %1 sonucunda V1 6,4 FPS önde. Tam FPS rubriği ikinci rotayı ve fiziksel mobil cihazı kapsar. Canlı rubrik toplamı V1 için **32,5/80**, V2 için **53,5/80**. [Ham ölçümler](karakoy-fps-live.json)
+
+## Yayın öncesi Karaköy karşılaştırması
 
 **Canlı V1 32,5/80 · canlı V2 53,5/80 · V2 +21 puan.** Arayüz ve deneyim iki sürümde 11,25/15. V2’nin farkına en büyük katkı tarihî detaydan (+4,50), kod kalitesinden (+3,75) ve harita ile konumlardan (+3,50) geliyor.
 
