@@ -26,7 +26,7 @@ a{color:#fff0cd}
 .touch{display:none}
 #error{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);padding:18px;background:#572c24;max-width:90vw}
 @media(max-width:680px),(pointer:coarse){
-header,footer{padding:14px}.route{left:14px;top:82px;padding:10px 14px;max-width:calc(100vw - 28px)}
+header,footer{padding:14px}.route{left:14px;top:94px;padding:10px 14px;max-width:calc(100vw - 28px)}
 footer>span:first-child{display:none}.telemetry{right:14px;bottom:110px}.telemetry div{min-width:74px}
 .touch{display:flex;gap:5px;position:absolute;bottom:52px;left:14px;right:14px;justify-content:center}
 .touch button{min-width:42px;min-height:42px}
@@ -35,5 +35,5 @@ footer>span:first-child{display:none}.telemetry{right:14px;bottom:110px}.telemet
 .flight-options{display:flex;position:relative;align-items:center;gap:8px}
 .flight-options select{min-width:0;max-width:100%;background:#142b33eb;border:1px solid #f4dbac73;color:inherit;border-radius:5px;padding:8px;font:inherit}
 .flight-options select:focus-visible{outline:2px solid #ffcd79;outline-offset:3px}
-#weather{position:absolute;right:0;top:calc(100% + 5px);padding:3px 7px;border-radius:4px;background:#142b33ce;font-size:11px;white-space:nowrap}
+.conditions-status{position:absolute;right:0;top:calc(100% + 5px);padding:3px 7px;border-radius:4px;background:#142b33ce;font-size:11px;white-space:nowrap;text-align:right}.conditions-status span{display:block}.conditions-status span+span{margin-top:2px}
 @media(max-width:450px){.flight-options{gap:4px;font-size:12px}.flight-options select,.flight-options button{padding:6px}.brand{letter-spacing:.12em}}

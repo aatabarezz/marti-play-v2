@@ -12,15 +12,15 @@
   <header><div class="brand">MARTI <span>İstanbul · V2</span></div><div class="flight-options"><select id="conditions" aria-label="Gökyüzü ve hava koşulları">
     <option value="live">İstanbul şimdi</option><option value="day">Gündüz</option>
     <option value="sunset">Gün batımı</option><option value="night">Gece</option>
-    <option value="fog">Sis</option>
-  </select><button id="reset" type="button">Yeniden başla</button><span id="weather"></span></div></header>
+    <option value="fog">Sis</option><option value="storm">Sert rüzgâr</option>
+  </select><button id="reset" type="button">Yeniden başla</button><div class="conditions-status"><span id="weather"></span><span id="wind" title="Rüzgârın geldiği yön · ortalama / hamle"></span></div></div></header>
   <section class="route" aria-label="Uçuş rotası">
     <div id="count">ROTA</div><h1 id="target">Sarayburnu</h1><p id="distance" role="status">Dünya yükleniyor…</p>
   </section>
   <div id="reticle" aria-hidden="true">+</div>
   <aside class="telemetry" aria-label="Uçuş verileri">
     <div><output id="altitude">—</output><small>İRTİFA · M</small></div>
-    <div><output id="speed">—</output><small>HIZ · KM/SA</small></div>
+    <div><output id="speed">—</output><small>YER HIZI · KM/SA</small></div>
     <div><output id="bearing">—</output><small>YÖN · °</small></div>
   </aside>
   <footer><span><kbd>←</kbd><kbd>→</kbd> Dön <kbd>↑</kbd><kbd>↓</kbd> İrtifa <kbd>W</kbd><kbd>S</kbd> Hız</span><span><a href="https://open-meteo.com/">Hava · Open-Meteo</a> <span id="source"></span></span></footer>

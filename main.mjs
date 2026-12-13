@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {gull,landmark,waterfront} from './scene.mjs';
 import {environment} from './atmosphere.mjs';
-import {fetchWeather, istanbulTime, offline, previewDate, previews, skyPositions} from './conditions.mjs';
+import {downwind, fetchWeather, gustAt, istanbulTime, offline, previewDate, previews, skyPositions} from './conditions.mjs';
 import {streamer} from './stream.mjs';
 
 const element=id=>document.getElementById(id);
@@ -34,16 +34,22 @@ async function start() {
   const {time,sky,update:relight}=environment(scene);
   const mode=element('conditions');
   const report=element('weather');
-  let weather=null, bodies, activeWeather=offline;
+  const windReport=element('wind');
+  const windHeading=new T.Vector2(), windVelocity=new T.Vector3();
+  let weather=null, bodies, activeWeather=offline, gustFraction=0;
+  let groundSpeed=0;
   function updateConditions() {
     const selected=mode.value;
     const date=selected==='live' ? new Date() : previewDate(selected,world.origin);
     activeWeather=selected==='live' ? weather || offline : previews[selected];
+    windHeading.fromArray(downwind(activeWeather.bearing));
     bodies=skyPositions(date,world.origin);
     relight(bodies,activeWeather);
     const weatherLabel=selected!=='live' ? 'Gösterim' : weather ?
       'Hava '+istanbulTime.format(new Date(weather.sampledAt*1000)) : 'Örnek hava';
     report.textContent=istanbulTime.format(date)+' · '+weatherLabel;
+    const from=(Math.round(activeWeather.bearing)%360+360)%360;
+    windReport.textContent=`Rüzgâr ${from}° · ${Math.round(activeWeather.wind*3.6)} / ${Math.round(activeWeather.gust*3.6)} km/sa`;
   }
   async function refreshWeather() {
     weather=await fetchWeather(world.origin).catch(()=>null);
@@ -101,12 +107,14 @@ async function start() {
   const referenceView=testing ? params.get('view') : null;
   let yaw,pitch,speed,checkpoint,bank;
   const position=new T.Vector3(), forward=new T.Vector3(), target=new T.Vector3();
-  const ideal=new T.Vector3(), look=new T.Vector3();
+  const right=new T.Vector2();
+  const ideal=new T.Vector3(), look=new T.Vector3(), velocity=new T.Vector3();
   function reset() {
-    if(referenceView==='uskudar') position.set(2350,142,-970);
+    if(referenceView==='strait') position.set(2050,34,-1500);
+    else if(referenceView==='uskudar') position.set(2350,142,-970);
     else if(referenceView==='adalar') position.set(6900,310,14930);
     else position.set(460,116,-580);
-    const focus=referenceView==='uskudar' ? route[4] : route[0];
+    const focus=['uskudar','strait'].includes(referenceView) ? route[4] : route[0];
     yaw=referenceView==='adalar' ? Math.PI : Math.atan2(focus.position[0]-position.x,position.z-focus.position[1]);
     pitch=0;speed=24;checkpoint=0;bank=0;keys.clear();
     camera.position.set(position.x-12*Math.sin(yaw),position.y+5,position.z+12*Math.cos(yaw));
@@ -124,18 +132,28 @@ async function start() {
     const turn=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
     const climb=Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown'));
     const throttle=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
-    yaw+=turn*dt*1.05;
-    pitch=T.MathUtils.damp(pitch,climb*.66,4,dt);
-    bank=T.MathUtils.damp(bank,-turn*.58,5,dt);
+    const seconds=now/1000;
+    gustFraction=gustAt(seconds,position.x,position.z);
+    const gust=(activeWeather.gust-activeWeather.wind)*gustFraction;
+    const windSpeed=activeWeather.wind+gust;
+    const crosswind=windHeading.dot(right.set(Math.cos(yaw),Math.sin(yaw)));
+    const buffeting=Math.sin(seconds*2.8+position.x*.019);
+    const gustRoll=.36*Math.tanh(crosswind*gust*.20);
+    yaw+=(turn*1.05+gustRoll*.75)*dt;
+    pitch=T.MathUtils.damp(pitch,climb*.66+.14*Math.tanh(gust*.10)*buffeting,4,dt);
+    bank=T.MathUtils.damp(bank,-turn*.58+gustRoll,5,dt);
     speed=T.MathUtils.clamp(speed+throttle*dt*17,12,66);
     forward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
-    position.addScaledVector(forward,speed*dt);
+    windVelocity.set(windHeading.x*windSpeed,.20*gust*buffeting,windHeading.y*windSpeed);
+    velocity.copy(forward).multiplyScalar(speed).add(windVelocity);
+    groundSpeed=Math.hypot(velocity.x,velocity.z);
+    position.addScaledVector(velocity,dt);
     const [west,north,east,south]=world.bounds;
     position.x=T.MathUtils.clamp(position.x,west,east);
     position.z=T.MathUtils.clamp(position.z,north,south);
     position.y=T.MathUtils.clamp(position.y,8,460);
     bird.root.position.copy(position);bird.root.rotation.set(pitch,-yaw,bank,'YXZ');
-    bird.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*Math.sin(now*.008)*.16;});
+    bird.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*Math.sin(seconds*8)*(.16+.10*Math.tanh(gust*.18));});
     ideal.copy(position).addScaledVector(forward,-14);ideal.y+=5.5;
     camera.position.lerp(ideal,1-Math.exp(-6*dt));
     look.copy(position).addScaledVector(forward,45);look.y-=7;
@@ -155,7 +173,7 @@ async function start() {
       for(const object of objects) object.visible=object.position.distanceToSquared(position)<3900**2;
       const bearing=(Math.round(T.MathUtils.radToDeg(yaw))%360+360)%360;
       element('altitude').value=Math.round(position.y);
-      element('speed').value=Math.round(speed*3.6);
+      element('speed').value=Math.round(groundSpeed*3.6);
       element('bearing').value=String(bearing).padStart(3,'0');
       element('count').textContent=checkpoint<route.length?`ROTA · ${checkpoint+1}/${route.length}`:'ROTA TAMAMLANDI';
       element('target').textContent=route[checkpoint]?.name || 'Serbest uçuş';
@@ -168,6 +186,6 @@ async function start() {
     renderer.render(scene,camera);
   });
   if(testing) window.martiDiagnostics=()=>({position:position.toArray(),yaw,checkpoint,frameMs,
-    conditions:{mode:mode.value,bodies,...activeWeather},frames:[...frameIntervals],renderer:renderer.info.render.calls,coverage:world.coverage, ...tiles.stats()});
+    conditions:{mode:mode.value,bodies,...activeWeather},windVelocity:windVelocity.toArray(),gustFraction,groundSpeed,frames:[...frameIntervals],renderer:renderer.info.render.calls,coverage:world.coverage, ...tiles.stats()});
 }
 start().catch(fail);

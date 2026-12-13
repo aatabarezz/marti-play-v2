@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {downwind} from './conditions.mjs';
 
 const air=`
 uniform vec3 sun, moon;
@@ -48,7 +49,7 @@ export function environment(scene) {
   const uniforms={
     clock:time,wind,sun:{value:new T.Vector3(0,1,0)},moon:{value:new T.Vector3(0,-1,0)},
     coverage:{value:0},daylight:{value:1},twilight:{value:0},fogDensity:{value:.00012},
-    haze:{value:new T.Color()},waveStrength:{value:1}
+    haze:{value:new T.Color()},waveStrength:{value:1},whitecaps:{value:0}
   };
   scene.fog=new T.FogExp2(0x9aafbd,.00012);
   const fill=new T.HemisphereLight(0xd3e5ff,0x74706c,1);
@@ -110,8 +111,17 @@ export function environment(scene) {
     fragmentShader:`
       varying vec3 world;
       ${air}
-      uniform float waveStrength;
+      uniform float waveStrength, whitecaps;
       ${swell}
+      vec2 channel(vec2 p) {
+        // Approximate the southern Bosphorus axis in MARTI's east/south meter grid.
+        float z=p.y;
+        float x=mix(5544.,4233.,clamp((z+5232.)/1837.,0.,1.));
+        x-=1377.*clamp((z+3395.)/1280.,0.,1.);
+        x-=1260.*clamp((z+2115.)/1336.,0.,1.);
+        x-=84.*clamp((z+779.)/1781.,0.,1.);
+        return vec2(p.x-x,z);
+      }
       void main(){
         vec2 p=world.xz;
         vec2 side=vec2(-wind.y,wind.x);
@@ -140,8 +150,25 @@ export function environment(scene) {
         float moonGlint=pow(max(0.,dot(reflection,moon)),160.);
         color+=vec3(2.1,1.32,.67)*sunGlint*smoothstep(-.035,.10,sun.y)*(1.-coverage*.82);
         color+=vec3(.30,.41,.63)*moonGlint*smoothstep(0.,.10,moon.y)*(1.-daylight)*(1.-coverage*.8);
-        float cap=smoothstep(.88,.98,crest)*smoothstep(1.,1.75,waveStrength)*longDetail;
-        color=mix(color,vec3(.33,.43,.46)*(.23+.77*daylight),cap*.62);
+        vec2 stream=channel(p);
+        float current=(1.-smoothstep(320.,820.,abs(stream.x)))*
+          smoothstep(-6400.,-5100.,stream.y)*(1.-smoothstep(-300.,2100.,stream.y));
+        // Advect narrow streaks downstream at the assumed 1.5 m/s surface speed.
+        float currentDetail=current*(1.-smoothstep(800.,2600.,dist));
+        if(currentDetail>.001) {
+          float downstream=stream.y-clock*1.5;
+          vec2 bands=vec2(stream.x*.17,downstream*.015);
+          float filament=smoothstep(.56,.86,noise(bands))*(.5+.5*noise(bands*.43));
+          color+=filament*currentDetail*vec3(.036,.059,.063)*(.27+.73*daylight);
+        }
+        if(whitecaps>.001 && dist<1700.) {
+          vec2 advected=p-vec2(-.34,.94)*clock*1.5*current;
+          vec2 foamField=vec2(dot(advected,wind)*.19-clock*.35,dot(advected,side)*.10);
+          float foamCoverage=smoothstep(.28,.76,noise(foamField));
+          float mainCrest=dot(sin(phase-vec3(.27,.16,.10))*resolved,vec3(.67,.22,.11));
+          float cap=smoothstep(.58,.93,mainCrest)*foamCoverage*whitecaps*(1.-smoothstep(420.,1700.,dist));
+          color=mix(color,vec3(.79,.87,.88)*(.26+.74*daylight),cap*.9);
+        }
         float fog=1.-exp(-pow(dist*fogDensity,2.));
         gl_FragColor=vec4(mix(color,haze,fog),1.);
         ${output}
@@ -154,12 +181,12 @@ export function environment(scene) {
     uniforms.moon.value.fromArray(bodies.moon.vector);
     const day=T.MathUtils.smoothstep(bodies.sun.altitude,-11,9);
     const twilight=1-T.MathUtils.smoothstep(Math.abs(bodies.sun.altitude+1),1,13);
-    const bearing=weather.bearing*Math.PI/180;
-    wind.value.set(-Math.sin(bearing),Math.cos(bearing));
+    wind.value.fromArray(downwind(weather.bearing));
     uniforms.coverage.value=weather.cloud;
     uniforms.daylight.value=day;
     uniforms.twilight.value=twilight;
-    uniforms.waveStrength.value=T.MathUtils.clamp(.65+weather.wind*.12,.65,2);
+    uniforms.waveStrength.value=T.MathUtils.clamp(.65+weather.wind*.12,.65,2.45);
+    uniforms.whitecaps.value=T.MathUtils.smoothstep(weather.wind,8,15);
     uniforms.fogDensity.value=1.98/T.MathUtils.clamp(weather.fog ? Math.min(1000,weather.visibility) :
       weather.visibility,160,45000);
     uniforms.haze.value.setRGB(.014+.39*day+.10*twilight,.025+.45*day,.054+.48*day);
