@@ -48,3 +48,8 @@ footer>span:first-child{display:none}.telemetry{right:14px;bottom:110px}.telemet
 @media(max-width:680px),(pointer:coarse){
   #wind-audio{bottom:181px;left:14px;font-size:12px}
 }
+
+@media(max-width:680px),(pointer:coarse){
+  footer{padding-top:5px;padding-bottom:8px}
+  .touch{bottom:58px}
+}

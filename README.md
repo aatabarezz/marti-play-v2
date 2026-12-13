@@ -8,4 +8,6 @@ Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defenc
 
 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
+The yellow-legged gull calls are by Cedric MROCZKO, from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Yellow-legged_Gull_-_Larus_michahellis_michahellis.ogg). The trimmed, filtered mono excerpts in `audio/` retain the source [CC BY-SA 4.0 license](https://creativecommons.org/licenses/by-sa/4.0/).
+
 Weather data is from [Open-Meteo](https://open-meteo.com/). Astronomy Engine and Three.js are distributed under their bundled MIT notices.

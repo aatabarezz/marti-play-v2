@@ -24,10 +24,22 @@ export function windSchedule({random=Math.random,demo=false}={}) {
   return seconds=>({gust:gust(seconds),surge:surge(seconds)});
 }
 
-export function windAudio({analyse=false}={}) {
+export function flightAudio({analyse=false}={}) {
   const Audio=globalThis.AudioContext || globalThis.webkitAudioContext;
   let context,master,ambient,ambientFilter,rush,rushFilter,analyser,samples;
-  let requested=false,nextUpdate=0,attempt=0;
+  let requested=false,nextUpdate=0,attempt=0,preparingCalls=false;
+  const clips=[];
+  async function loadCalls() {
+    if(preparingCalls || clips.length) return;
+    preparingCalls=true;
+    const results=await Promise.allSettled([1,2,3].map(async(i)=>{
+      const response=await fetch(`./audio/gull-${i}.mp3`);
+      if(!response.ok) throw Error('Gull call '+response.status);
+      return context.decodeAudioData(await response.arrayBuffer());
+    }));
+    for(const item of results) if(item.status==='fulfilled') clips.push(item.value);
+    preparingCalls=false;
+  }
   function create() {
     context=new Audio();
     const rate=context.sampleRate;
@@ -75,6 +87,7 @@ export function windAudio({analyse=false}={}) {
       if(context.state!=='running') return false;
       master.gain.setTargetAtTime(.57,context.currentTime,.095);
       nextUpdate=0;
+      void loadCalls();
       return true;
     } catch(error) {
       if(id===attempt) requested=false;
@@ -92,10 +105,26 @@ export function windAudio({analyse=false}={}) {
     rush.gain.setTargetAtTime(.028+.82*gust+.28*surge,time,.10);
     rushFilter.frequency.setTargetAtTime(590+650*gust+165*wind,time,.11);
   }
+  function playGull(volume,balance) {
+    if(!playing() || !clips.length || volume<=0) return false;
+    const player=context.createBufferSource();
+    player.buffer=clips[Math.floor(Math.random()*clips.length)];
+    player.playbackRate.value=.93+Math.random()*.16;
+    const gain=context.createGain();
+    gain.gain.value=volume;
+    player.connect(gain);
+    if(context.createStereoPanner) {
+      const pan=context.createStereoPanner();
+      pan.pan.value=balance*.85;
+      gain.connect(pan).connect(master);
+    } else gain.connect(master);
+    player.start();
+    return true;
+  }
   function rms() {
     if(!analyser || !playing()) return 0;
     analyser.getFloatTimeDomainData(samples);
     return Math.sqrt(samples.reduce((sum,n)=>sum+n*n,0)/samples.length);
   }
-  return {supported:Boolean(Audio),setEnabled,playing,update,rms};
+  return {supported:Boolean(Audio),setEnabled,playing,update,playGull,rms,clips:()=>clips.length};
 }

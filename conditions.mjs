@@ -60,4 +60,3 @@ export function downwind(bearing) {
   const angle=bearing*radians;
   return [-Math.sin(angle),Math.cos(angle)];
 }
-

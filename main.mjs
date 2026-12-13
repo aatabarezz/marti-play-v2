@@ -3,7 +3,8 @@ import {gull,landmark,waterfront} from './scene.mjs';
 import {environment} from './atmosphere.mjs';
 import {downwind, fetchWeather, istanbulTime, offline, previewDate, previews, skyPositions} from './conditions.mjs';
 import {streamer} from './stream.mjs';
-import {windAudio,windSchedule} from './wind.mjs';
+import {flightAudio,windSchedule} from './wind.mjs';
+import {gullFlocks} from './flock.mjs';
 
 const element=id=>document.getElementById(id);
 function fail(error) {
@@ -83,7 +84,7 @@ async function start() {
     setInterval(refreshWeather,15*60*1000);
     setInterval(updateConditions,30*1000);
   }
-  const sound=windAudio({analyse:deterministic}),soundButton=element('wind-audio');
+  const sound=flightAudio({analyse:deterministic}),soundButton=element('wind-audio');
   let soundRequested=false,gestureUsed=false;
   soundButton.hidden=!sound.supported;
   async function setSound(enable) {
@@ -104,6 +105,9 @@ async function start() {
   });
   renderer.domElement.addEventListener('pointerdown',flightGesture,{once:true});
   const tiles=streamer(scene,world);
+  const params=new URLSearchParams(location.search);
+  const referenceView=params.get('view');
+  const flock=gullFlocks(scene,tiles.groundAt,sound,{demo:referenceView==='martilar'});
   scene.add(waterfront(world.waterfront || []));
   const bird=gull();scene.add(bird.root);
   const objects=world.landmarks.map(item=>landmark(item));scene.add(...objects);
@@ -142,16 +146,14 @@ async function start() {
     renderer.setSize(innerWidth,innerHeight);
   };
   resize();addEventListener('resize',resize);
-  const params=new URLSearchParams(location.search);
   const testing=deterministic;
-  const referenceView=params.get('view');
-  const streetView=referenceView==='balat' || referenceView==='zeyrek';
+  const slowView=['balat','zeyrek','martilar'].includes(referenceView);
   const still=testing && params.has('still');
   const viewpoints={
     hagia:[-220,117,875],blue:[-805,115,945],topkapi:[420,125,545],
     ufuk:[1850,300,-1060],strait:[2050,34,-1500],uskudar:[2350,142,-970],
     grand:[-1505,110,685],spice:[-1280,70,-347],yeni:[-920,75,-475],
-    beylerbeyi:[4440,75,-3440],rumeli:[6440,106,-7620],anadolu:[6590,72,-7630],adalar:[6900,310,14930],balat:[-3027,43,-1713],zeyrek:[-2404,61,-510]
+    beylerbeyi:[4440,75,-3440],rumeli:[6440,106,-7620],anadolu:[6590,72,-7630],adalar:[6900,310,14930],balat:[-3027,43,-1713],zeyrek:[-2404,61,-510],martilar:[460,31,-475]
   };
   let yaw,pitch,speed,checkpoint,bank;
   const position=new T.Vector3(), forward=new T.Vector3(), target=new T.Vector3();
@@ -162,14 +164,14 @@ async function start() {
     const referenceStop=route.findIndex(item=>item.id===referenceView);
     const focus=route[referenceStop] ||
       (['uskudar','strait'].includes(referenceView) ? route.find(item=>item.id==='maiden') : route[0]);
-    yaw=referenceView==='balat' ? -2.88 : referenceView==='zeyrek' ? 1.50 :
+    yaw=referenceView==='balat' || referenceView==='martilar' ? -2.88 : referenceView==='zeyrek' ? 1.50 :
       referenceView==='adalar' ? Math.PI : referenceView==='ufuk' ? .48 :
       Math.atan2(focus.position[0]-position.x,position.z-focus.position[1]);
-    pitch=0;speed=streetView?12:24;checkpoint=Math.max(0,referenceStop);bank=0;keys.clear();resetWind();
+    pitch=0;speed=slowView?12:24;checkpoint=Math.max(0,referenceStop);bank=0;keys.clear();resetWind();
     camera.position.set(position.x-12*Math.sin(yaw),position.y+5,position.z+12*Math.cos(yaw));
   }
   element('reset').addEventListener('click',reset);reset();
-  let last=performance.now(),updateAt=0,frameMs=0,distance=0;
+  let last=performance.now(),updateAt=0,frameMs=0,distance=0,flockSeconds=0;
   const frameIntervals=[];
   renderer.setAnimationLoop(now=>{
     const elapsed=now-last;last=now;
@@ -212,9 +214,11 @@ async function start() {
     bird.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*Math.sin(seconds*8)*(.16+.10*Math.tanh(gust*.18));});
     ideal.copy(position).addScaledVector(forward,-14);ideal.y+=5.5;
     camera.position.lerp(ideal,1-Math.exp(-6*dt));
-    look.copy(position).addScaledVector(forward,45);look.y-=streetView?2.5:7;
+    look.copy(position).addScaledVector(forward,45);look.y-=slowView?2.5:7;
     camera.lookAt(look);
     sky.position.copy(camera.position);time.value=now/1000;
+    flockSeconds+=Math.max(0,Math.min(elapsed/1000,.25));
+    flock.update(flockSeconds,position,yaw);
     const next=route[checkpoint];
     marker.visible=Boolean(next);
     if(next) {
@@ -243,6 +247,6 @@ async function start() {
   });
   if(testing) window.martiDiagnostics=()=>({position:position.toArray(),yaw,checkpoint,frameMs,
     conditions:{mode:mode.value,bodies,...activeWeather},ground:tiles.groundAt(position.x,position.z),windVelocity:windVelocity.toArray(),gustFraction,surgeFraction,
-    audio:{playing:sound.playing(),rms:sound.rms()},groundSpeed,frames:[...frameIntervals],renderer:renderer.info.render.calls,coverage:world.coverage, ...tiles.stats()});
+    audio:{playing:sound.playing(),rms:sound.rms(),clips:sound.clips()},flock:flock.stats(),groundSpeed,frames:[...frameIntervals],renderer:renderer.info.render.calls,coverage:world.coverage, ...tiles.stats()});
 }
 start().catch(fail);
