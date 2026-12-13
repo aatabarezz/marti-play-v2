@@ -476,10 +476,261 @@ function batchLandmark(group) {
     geometry.forEach(part=>part.dispose());
   }
 }
+const blueGlass=new T.MeshLambertMaterial({color:0x526f7f});
+const shadedGlass=new T.MeshLambertMaterial({color:0x304c5c});
+const grassPitch=new T.MeshLambertMaterial({color:0x57744a});
+const lightPitch=new T.MeshLambertMaterial({color:0x628454});
+const pinkGranite=new T.MeshLambertMaterial({color:0xb48d77});
+
+function citySurface(vertices,indices) {
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(vertices.length/3*2),2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// A closed surface between two elliptical profiles, used for the arena and ship.
+function ovalBand(g,inside,outside,material,n=64) {
+  const vertices=[],indices=[];
+  for(const [rx,rz,y] of [inside,outside]) for(let i=0;i<n;i++) {
+    const angle=i*2*Math.PI/n;
+    vertices.push(rx*Math.cos(angle),y,rz*Math.sin(angle));
+  }
+  for(let i=0;i<n;i++) {
+    const j=(i+1)%n;
+    if(inside[0]===outside[0]&&outside[2]>inside[2]) indices.push(i,i+n,j,j,i+n,j+n);
+    else indices.push(i,j,i+n,j,j+n,i+n);
+  }
+  return model(g,citySurface(vertices,indices),material,0,0,0);
+}
+
+function stadium(g) {
+  const [rx,rz]=[106,84];
+  ovalBand(g,[rx,rz,0],[rx,rz,27],sandstone);
+  ovalBand(g,[70,47,2],[rx-7,rz-7,24],dark);
+  for(let i=0;i<6;i++) ovalBand(g,[70+i*4,47+i*4,2+i*3.5],[72+i*4,49+i*4,2.6+i*3.5],feather);
+  ovalBand(g,[73,55,39],[rx+2,rz+2,33],feather);
+  ovalBand(g,[rx+2,rz+2,33],[rx+2,rz+2,30],lead);
+  for(let i=0;i<48;i++) {
+    const t=i*Math.PI/24;
+    box(g,2.1,30,2.1,(rx+.4)*Math.cos(t),15,(rz+.4)*Math.sin(t),feather);
+    const rib=box(g,35,1.1,.75,(rx-14)*Math.cos(t),36,(rz-14)*Math.sin(t),lead);
+    rib.rotation.y=-t;
+  }
+  box(g,117,.2,77,0,.20,0,grassPitch);
+  for(let i=0;i<7;i++) box(g,7,.06,68,(i-3)*16,.34,0,lightPitch);
+  for(const z of [-34,34]) box(g,105,.064,.20,0,.39,z,feather);
+  for(const x of [-52.5,0,52.5]) box(g,.20,.064,68,x,.39,0,feather);
+  ovalBand(g,[9,9,.43],[9.2,9.2,.43],feather,40);
+}
+
+function hotelFloors(g,x,z,width,depth,h,base=0,floors=11) {
+  box(g,width,h,depth,x,base+h/2,z,blueGlass);
+  const dy=h/floors;
+  for(let i=0;i<=floors;i++) box(g,width+.35,.21,depth+.35,x,base+i*dy,z,feather);
+  for(let i=0;i<=Math.round(width/5);i++) {
+    const dx=(i/Math.round(width/5)-.5)*width;
+    for(const side of [-1,1]) box(g,.24,h,.20,x+dx,base+h/2,z+side*depth/2,shadedGlass);
+  }
+}
+
+function suzerPlaza(g) {
+  hotelFloors(g,0,0,52,39,18,0,4);
+  hotelFloors(g,0,0,40,29,104,18,26);
+  hotelFloors(g,0,-1,32,24,20,122,5);
+  for(const side of [-1,1]) {
+    box(g,7,118,25,side*21,63,0,sandstone);
+    box(g,2.4,135,2,side*16,70,-14,feather);
+  }
+  box(g,30,2,23,0,143,-1,lead);
+  box(g,13,3,13,0,145,-3,dark);
+  column(g,.12,.22,8,0,150,-3,lead);
+}
+
+function swissotel(g) {
+  hotelFloors(g,4,0,97,48,11,0,3);
+  hotelFloors(g,0,-5,75,33,43,11,12);
+  hotelFloors(g,-45,2,25,35,28,11,8);
+  hotelFloors(g,46,0,20,29,23,11,6);
+  box(g,69,3.2,31,0,55,-5,sandstone);
+  for(let i=0;i<9;i++) box(g,.76,48,1.6,(i-4)*8.6,29,12.7,feather);
+}
+
+function camlicaTower(g) {
+  // Base to concrete crown and the 168 m broadcast mast, in metres.
+  const shell=[[10,0],[9.5,21],[7.8,65],[8.3,107],[12,132],[17,151],
+               [17.5,167],[14.6,183],[8.1,195],[4.7,201]];
+  const vertices=[],indices=[],n=32;
+  for(const [r,y] of shell) {
+    for(let i=0;i<n;i++) {
+      const a=i*2*Math.PI/n;
+      const bend=6*Math.sin(y*Math.PI/220)**2;
+      vertices.push(r*Math.cos(a)+bend,y,r*.78*Math.sin(a));
+    }
+  }
+  for(let k=0;k<shell.length-1;k++) for(let i=0;i<n;i++) {
+    const a=k*n+i,b=k*n+(i+1)%n;
+    indices.push(a,a+n,b,b,a+n,b+n);
+  }
+  model(g,citySurface(vertices,indices),feather,0,0,0);
+  for(const [y,r] of [[148,17.4],[158,18],[169,17.8],[178,16.4]]) {
+    const glass=column(g,r-.28,r,2.9,6*Math.sin(y*Math.PI/220)**2,y,0,shadedGlass);
+    glass.scale.z=.84;
+  }
+  const mast=[[201,4.3],[242,3.18],[270,2.45],[299,1.6],[334,.95],[354,.53],[369,.19]];
+  for(let i=1;i<mast.length;i++) {
+    const [a,r]=mast[i-1],[b,s]=mast[i];
+    column(g,s,r,b-a,0,(a+b)/2,0,i%2?feather:lead);
+    column(g,r+.35,r+.35,1.25,0,a+.55,0,dark);
+  }
+}
+
+function roofHall(g,x,z,w,d,h,wall=brick,cap=tileRoof) {
+  box(g,w,h,d,x,h/2,z,wall);
+  const half=w/2,depth=d/2,rise=Math.min(w,d)*.16;
+  const vertices=[-half,0,-depth,half,0,-depth,half,0,depth,-half,0,depth,
+                  -half,rise,0,half,rise,0];
+  const indices=[0,4,1,1,4,5,3,2,4,2,5,4,0,3,4,1,5,2];
+  model(g,citySurface(vertices,indices),cap,x,h,z);
+  for(let i=0;i<Math.floor(w/6);i++) {
+    const offset=(i+.5)*6-w/2;
+    const front=z+d/2+.08;
+    arch(g,2.7,h*.45,x+offset,h*.22,front);
+    arch(g,2.7,h*.45,x+offset,h*.22,z-d/2-.08,Math.PI);
+  }
+}
+
+function waterfrontLandmark(g,kind) {
+  if(kind==='galataport') {
+    box(g,258,1.1,17,0,.4,29,sandstone);
+    for(const [x,d,w,h] of [[-91,32,72,17],[-13,40,72,18],[61,37,64,20],[110,28,31,15]]) {
+      box(g,w,h,d,x,h*.5,-3,brick);
+      box(g,w+.8,.5,d+.8,x,h,-3,sandstone);
+      for(let dx=-w/2+3;dx<w/2;dx+=5) for(const y of [4.1,8.4,12.7])
+        box(g,2.6,2.7,.15,x+dx,y,d/2-2.9,shadedGlass);
+    }
+    return;
+  }
+  if(kind==='tersane') {
+    for(const [x,z,w,d,h] of [[-123,-7,56,32,15],[-52,-11,75,42,16],[31,-12,76,44,16],[111,-8,69,37,17]]) {
+      roofHall(g,x,z,w,d,h,sandstone,tileRoof);
+    }
+    box(g,275,1.3,11,-2,.3,26,lead);
+    for(const x of [-76,64]) {
+      column(g,1.65,2.3,24,x,12,19,dark);
+      const crane=box(g,34,2.5,2.3,x+8,24,19,lead);
+      crane.rotation.z=.20;
+    }
+    return;
+  }
+  roofHall(g,-28,-9,44,24,10,sandstone,tileRoof);
+  roofHall(g,17,-10,43,23,10,brick,tileRoof);
+  roofHall(g,22,12,63,16,11,brick,tileRoof);
+  box(g,72,1.25,10,15,.45,26,lead);
+  for(const x of [-23,5,34]) column(g,.84,1.2,16,x,8,-19,brick);
+  box(g,30,2.4,9,-13,1.4,15,dark);
+  box(g,25,3.4,7,-13,4.2,15,feather);
+  column(g,1.2,1.2,4,-12,7,15,lead);
+}
+
+function cruiseShip(g) {
+  // X is the longitudinal axis. Station widths preserve a raked bow and rounded stern.
+  const shape=[[-1,.16],[-.97,.67],[-.86,.91],[-.70,1],[.59,1],[.78,.81],[.93,.45],[1,.035]];
+  function shell(length,width,lower,upper,material) {
+    const verts=[],indices=[];
+    const outline=[...shape.map(([x,z])=>[x,z]),...shape.slice().reverse().map(([x,z])=>[x,-z])];
+    for(const [y,scale] of [lower,upper]) for(const [x,z] of outline) verts.push(x*length*.5*scale,y,z*width*.5*scale);
+    const n=outline.length;
+    for(let i=0;i<n;i++) {
+      const k=(i+1)%n;
+      indices.push(i,k,i+n,k,k+n,i+n);
+    }
+    for(let i=1;i<n-1;i++) indices.push(n,i+n,1+i+n);
+    model(g,citySurface(verts,indices),material,0,0,0);
+  }
+  shell(286,36,[-4,.91],[9,1],dark);
+  shell(286,36,[7.5,1],[15,1.015],feather);
+  for(let level=0;level<7;level++) {
+    const length=240-level*7,width=32-level*.95,y=14+level*3.25;
+    box(g,length,3.10,width,-5,y+1.5,0,feather);
+    for(const z of [-1,1]) {
+      box(g,length-13,1.45,.28,-6,y+1.65,z*width*.5,shadedGlass);
+      for(let x=-length*.44;x<length*.44;x+=5.7) box(g,.35,1.65,.50,x-5,y+1.65,z*width*.5,feather);
+    }
+  }
+  const bridge=box(g,28,3.75,26,71,39.2,0,feather);
+  bridge.rotation.y=.025;
+  box(g,.4,2.05,25,85,39.5,0,shadedGlass);
+  for(const z of [-1,1]) for(let x=-72;x<=42;x+=19) box(g,15,2.4,3.1,x,18,z*17,tileRoof);
+  box(g,18,8,10,-32,44,0,dark);
+  box(g,19,1.7,11,-32,48.1,0,brick);
+  column(g,.17,.28,12,57,46,0,lead);
+  box(g,12,.3,.4,57,49,0,lead);
+  box(g,17,.17,8,-9,37,0,blueGlass);
+}
+
+function obelisk(g) {
+  box(g,6,.36,5,0,.18,0,sandstone);
+  box(g,4.6,1.35,4.1,0,1.0,0,feather);
+  box(g,3.65,3.9,3.30,0,3.60,0,sandstone);
+  for(const side of [-1,1]) {
+    box(g,3.34,.23,.20,0,5.08,side*1.66,feather);
+    for(let i=0;i<7;i++) column(g,.11,.14,1,(i-3)*.36,3.84,side*1.68,feather);
+    for(const x of [-1,1]) box(g,.53,.42,.52,x,5.75,side,dark);
+  }
+  const shaft=model(g,new T.CylinderGeometry(1,1.86,18.15,4),pinkGranite,0,15.14,0);
+  shaft.rotation.y=Math.PI/4;
+  const tip=model(g,new T.CylinderGeometry(0,1,1.35,4),pinkGranite,0,24.89,0);
+  tip.rotation.y=Math.PI/4;
+  for(let i=0;i<14;i++) for(const side of [-1,1]) {
+    const y=7.6+i*1.07,z=(1.30-i*.038)*side;
+    box(g,.39,.053,.026,0,y,z,sandstone);
+    box(g,.055,.23,.026,(i%3-1)*.12,y+.12,z,sandstone);
+  }
+}
+
+function germanFountain(g) {
+  const oct=(r,h,y,material)=>model(g,new T.CylinderGeometry(r,r,h,8),material,0,y,0);
+  oct(4.82,.33,.165,sandstone);
+  oct(4.60,.29,.46,feather);
+  oct(4.34,.31,.76,sandstone);
+  oct(2.27,.55,1.15,stone);
+  oct(2.15,.22,1.50,blueGlass);
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    column(g,.16,.22,4,3.43*Math.sin(a),3.06,3.43*Math.cos(a),shadedGlass);
+    column(g,.28,.25,.39,3.43*Math.sin(a),5.06,3.43*Math.cos(a),gold);
+    const b=a+Math.PI/8;
+    const trim=box(g,2.72,.43,.36,3.18*Math.sin(b),5.52,3.18*Math.cos(b),sandstone);
+    trim.rotation.y=b;
+  }
+  oct(3.77,.37,5.88,gold);
+  dome(g,3.75,2.65,0,6.07,0,roof);
+  column(g,.05,.18,.72,0,9.07,0,gold);
+}
+
 export function landmark(item) {
   const g=new T.Group();
   g.position.set(item.position[0],item.ground || 0,item.position[1]);
+  g.rotation.y=item.yaw || 0;
   switch(item.kind) {
+    case 'arena': stadium(g); break;
+    case 'suzer': suzerPlaza(g); break;
+    case 'swissotel': swissotel(g); break;
+    case 'camlica': camlicaTower(g); break;
+    case 'galataport':
+    case 'tersane':
+    case 'koc': waterfrontLandmark(g,item.kind); break;
+    case 'cruise': cruiseShip(g); break;
+    case 'ido-pier':
+      box(g,7.2,1.18,82,0,.56,0,sandstone);
+      box(g,.16,.18,79,-3.48,1.20,0,lead);
+      for(const z of [-32,-15,2,19,35]) column(g,.15,.23,.68,-2.8,1.49,z,dark);
+      break;
+    case 'obelisk': obelisk(g); break;
+    case 'fountain': germanFountain(g); break;
     case 'dome':
       if(item.id==='hagia') hagiaSophia(g);
       else sultanahmet(g);
@@ -637,7 +888,9 @@ const ferryPaint = {
 export function ferry(line) {
   const motor=line.operator==='Dentur Avrasya';
   const [length,beam]=line.dimensions;
-  const g=new T.Group();
+  const root=new T.Group(), g=new T.Group();
+  root.add(g);
+  root.userData.hull=g;
   const hull=ferryHull(line.dimensions);
   masonryOutline(g,hull,-.55,.72,ferryPaint.stripe);
   masonryOutline(g,hull,.17,motor?1.75:3.2,ferryPaint.hull);
@@ -671,18 +924,18 @@ export function ferry(line) {
   }
   column(g,.06,.13,motor?3.4:5,0,bridgeY+2,-length*.24,feather);
   batchLandmark(g);
-  g.userData.wake=[];
+  root.userData.wake=[];
   for(const side of [-1,1]) {
     const wake = new T.BufferGeometry();
     wake.setAttribute('position',new T.Float32BufferAttribute([
       side*beam*.18,0,length*.44,side*13,0,length*.5+52,side*9,0,length*.5+52,
       side*beam*.18,0,length*.44,side*9,0,length*.5+52,side*beam*.09,0,length*.51
     ],3));
-    g.userData.wake.push(model(g,wake,ferryPaint.wake,0,.28,0));
+    root.userData.wake.push(model(root,wake,ferryPaint.wake,0,.28,0));
   }
-  g.userData.setBoarding=boardingGangway(g,beam,motor?2:3.55);
-  g.name=line.vessel;
-  return g;
+  root.userData.setBoarding=boardingGangway(root,beam,line.operator==='İDO'?2.36:motor?2:3.55);
+  root.name=line.vessel;
+  return root;
 }
 
 function boardingGangway(boat,beam,deck) {
