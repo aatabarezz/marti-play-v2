@@ -1,9 +1,10 @@
 import * as T from 'three';
-import {gull,landmark,waterfront} from './scene.mjs';
+import {ferry,gull,landmark,waterfront} from './scene.mjs';
 import {environment} from './atmosphere.mjs';
 import {downwind, fetchWeather, istanbulTime, offline, previewDate, previews, skyPositions} from './conditions.mjs';
 import {streamer} from './stream.mjs';
 import {flightAudio,windSchedule} from './wind.mjs';
+import {ferryTraffic} from './ferries.mjs';
 import {gullFlocks} from './flock.mjs';
 
 const element=id=>document.getElementById(id);
@@ -108,6 +109,7 @@ async function start() {
   const params=new URLSearchParams(location.search);
   const referenceView=params.get('view');
   const flock=gullFlocks(scene,tiles.groundAt,sound,{demo:referenceView==='martilar'});
+  const ferries=ferryTraffic(scene,ferry,{demo:referenceView==='vapurlar'&&(deterministic||params.has('gosterim'))});
   scene.add(waterfront(world.waterfront || []));
   const bird=gull();scene.add(bird.root);
   const objects=world.landmarks.map(item=>landmark(item));scene.add(...objects);
@@ -147,13 +149,13 @@ async function start() {
   };
   resize();addEventListener('resize',resize);
   const testing=deterministic;
-  const slowView=['balat','zeyrek','martilar'].includes(referenceView);
+  const slowView=['balat','zeyrek','martilar','haydarpasa','vapurlar'].includes(referenceView);
   const still=testing && params.has('still');
   const viewpoints={
     hagia:[-220,117,875],blue:[-805,115,945],topkapi:[420,125,545],
     ufuk:[1850,300,-1060],strait:[2050,34,-1500],uskudar:[2350,142,-970],
     grand:[-1505,110,685],spice:[-1280,70,-347],yeni:[-920,75,-475],
-    beylerbeyi:[4440,75,-3440],rumeli:[6440,106,-7620],anadolu:[6590,72,-7630],adalar:[6900,310,14930],balat:[-3027,43,-1713],zeyrek:[-2404,61,-510],martilar:[460,31,-475]
+    beylerbeyi:[4440,75,-3440],rumeli:[6440,106,-7620],anadolu:[6590,72,-7630],adalar:[6900,310,14930],balat:[-3027,43,-1713],zeyrek:[-2404,61,-510],martilar:[460,31,-475],haydarpasa:[2740,34,2150],vapurlar:[2860,25,2240]
   };
   let yaw,pitch,speed,checkpoint,bank;
   const position=new T.Vector3(), forward=new T.Vector3(), target=new T.Vector3();
@@ -162,10 +164,10 @@ async function start() {
   function reset() {
     position.fromArray(Object.hasOwn(viewpoints,referenceView) ? viewpoints[referenceView] : [460,116,-580]);
     const referenceStop=route.findIndex(item=>item.id===referenceView);
-    const focus=route[referenceStop] ||
+    const focus=route[referenceStop] || world.landmarks.find(item=>item.id===referenceView) ||
       (['uskudar','strait'].includes(referenceView) ? route.find(item=>item.id==='maiden') : route[0]);
     yaw=referenceView==='balat' || referenceView==='martilar' ? -2.88 : referenceView==='zeyrek' ? 1.50 :
-      referenceView==='adalar' ? Math.PI : referenceView==='ufuk' ? .48 :
+      referenceView==='vapurlar' ? -2.57 : referenceView==='adalar' ? Math.PI : referenceView==='ufuk' ? .48 :
       Math.atan2(focus.position[0]-position.x,position.z-focus.position[1]);
     pitch=0;speed=slowView?12:24;checkpoint=Math.max(0,referenceStop);bank=0;keys.clear();resetWind();
     camera.position.set(position.x-12*Math.sin(yaw),position.y+5,position.z+12*Math.cos(yaw));
@@ -219,6 +221,7 @@ async function start() {
     sky.position.copy(camera.position);time.value=now/1000;
     flockSeconds+=Math.max(0,Math.min(elapsed/1000,.25));
     flock.update(flockSeconds,position,yaw);
+    ferries.update(flockSeconds,position);
     const next=route[checkpoint];
     marker.visible=Boolean(next);
     if(next) {
@@ -247,6 +250,6 @@ async function start() {
   });
   if(testing) window.martiDiagnostics=()=>({position:position.toArray(),yaw,checkpoint,frameMs,
     conditions:{mode:mode.value,bodies,...activeWeather},ground:tiles.groundAt(position.x,position.z),windVelocity:windVelocity.toArray(),gustFraction,surgeFraction,
-    audio:{playing:sound.playing(),rms:sound.rms(),clips:sound.clips()},flock:flock.stats(),groundSpeed,frames:[...frameIntervals],renderer:renderer.info.render.calls,coverage:world.coverage, ...tiles.stats()});
+    audio:{playing:sound.playing(),rms:sound.rms(),clips:sound.clips()},flock:flock.stats(),ferries:ferries.stats(),groundSpeed,frames:[...frameIntervals],renderer:renderer.info.render.calls,coverage:world.coverage, ...tiles.stats()});
 }
 start().catch(fail);

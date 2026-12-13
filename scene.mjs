@@ -402,6 +402,59 @@ function straitFortress(g,item) {
   }
 }
 
+const slate=new T.MeshLambertMaterial({color:0x394f52});
+const ceramic=new T.MeshLambertMaterial({color:0x34777e});
+
+function haydarpasaStation(g,item) {
+  masonryOutline(g,item.outline,-1.25,22.4,sandstone);
+  masonryOutline(g,item.outline,20.85,.65,stone);
+  const facade=new T.Group();
+  facade.rotation.y=-.94;g.add(facade);
+  galleryRoof(facade,[-25,21.7,-8],[25,21.7,-8],17,7.2,slate);
+  for(const sign of [-1,1]) {
+    const x=sign*28;
+    galleryRoof(facade,[x,21.7,-9],[x,21.7,sign>0?-77:-42],17.4,6.5,slate);
+    model(facade,new T.CylinderGeometry(6.1,6.45,25.7,20),sandstone,sign*30,12.75,.35);
+    model(facade,new T.CylinderGeometry(6.45,6.15,1.05,20),stone,sign*30,25.54,.35);
+    model(facade,new T.CylinderGeometry(.15,6.42,10.3,20),slate,sign*30,31.2,.35);
+    column(facade,.043,.15,1.15,sign*30,36.8,.35,lead);
+    for(const angle of [-.88,-.45,0,.45,.88]) for(const y of [4,10,15.3,21.9]) {
+      arch(facade,1.48,y>20?2.45:3.05,sign*30+Math.sin(angle)*6.31,y,.35+Math.cos(angle)*6.31,angle);
+    }
+    for(const x of [5,10,15,20]) {
+      for(const [y,height] of [[2.6,4.15],[8.25,3.42],[13.05,3.62],[17.45,2.4]]) {
+        box(facade,2.7,height+.22,.30,sign*x,y+height/2,2.04,stone);
+        arch(facade,1.91,height-.25,sign*x,y+.07,2.22);
+        box(facade,2.57,.22,.52,sign*x,y,2.26,stone);
+      }
+    }
+  }
+  for(const y of [2.12,7.48,12.27,16.95,20.66]) box(facade,48,.34,.83,0,y,2.06,stone);
+  box(facade,11.2,25.5,3.4,0,12.4,2.42,sandstone);
+  arch(facade,3.85,6.1,0,.72,4.14);
+  galleryRoof(facade,[0,24.9,4.55],[0,24.9,-5],12.4,4.4,slate);
+  model(facade,new T.CircleGeometry(1.43,24),palaceMarble,0,22,4.15);
+  box(facade,.14,1.17,.05,-.10,22.12,4.19,dark).rotation.z=-.31;
+  box(facade,.13,.89,.05,.20,21.88,4.20,dark).rotation.z=-.98;
+  for(let step=0;step<5;step++) box(facade,10.4-step*.38,.22,3.5-step*.5,0,.13+step*.21,5.08-step*.19,stone);
+}
+
+function haydarpasaPier(g,item) {
+  masonryOutline(g,item.outline,-.25,4.95,palaceMarble);
+  const facade=new T.Group();
+  facade.rotation.y=-.94;g.add(facade);
+  box(facade,15.8,.65,15.5,0,-.34,.75,stone);
+  for(const x of [-6.6,0,6.6]) for(const z of [-5.8,6.5]) column(facade,.22,.24,2.3,x,-1.25,z,dark);
+  galleryRoof(facade,[0,4.82,6.6],[0,4.82,-6.45],14.7,2.55,tileRoof);
+  for(const x of [-3.45,0,3.45]) {
+    box(facade,2.28,3.57,.19,x,2.25,5.25,ceramic);
+    arch(facade,x===0?1.65:1.36,2.93,x,.62,5.38);
+    for(const dx of [-.98,.98]) box(facade,.18,2.95,.26,x+dx,2.04,5.36,stone);
+  }
+  box(facade,11.9,.25,.37,0,4.3,5.27,stone);
+  box(facade,13.7,.24,2.1,0,3.84,6.07,lead);
+}
+
 function batchLandmark(group) {
   const batches=new Map();
   const meshes=[];
@@ -462,6 +515,12 @@ export function landmark(item) {
       break;
     case 'yeni':
       yeniMosque(g,item);
+      break;
+    case 'station':
+      haydarpasaStation(g,item);
+      break;
+    case 'historic-pier':
+      haydarpasaPier(g,item);
       break;
     case 'coastal-palace':
       beylerbeyiPalace(g,item);
@@ -562,4 +621,67 @@ export function waterfront(features) {
     geometries.forEach(geometry=>geometry.dispose());
   }
   return group;
+}
+
+const ferryPaint = {
+  hull: new T.MeshLambertMaterial({color:0x182631}),
+  stripe: new T.MeshLambertMaterial({color:0x9b362c}),
+  windows: new T.MeshLambertMaterial({color:0x183943}),
+  funnel: new T.MeshLambertMaterial({color:0xe8b13e}),
+  motor: new T.MeshLambertMaterial({color:0x18628d}),
+  lifeRing: new T.MeshLambertMaterial({color:0xe76a30}),
+  wake: new T.MeshBasicMaterial({color:0xe8f7f3,transparent:true,opacity:.48,depthWrite:false,side:T.DoubleSide})
+};
+
+export function ferry(line) {
+  const motor=line.operator==='Dentur Avrasya';
+  const large=line.vessel==='Paşabahçe';
+  const length=motor?34:large?73.84:64.4;
+  const beam=motor?8.8:large?12.98:12.2;
+  const g=new T.Group();
+  const hull=[[0,-.5],[.31,-.40],[.46,-.29],[.5,-.05],[.49,.32],[.39,.46],[.24,.5],[-.24,.5],[-.39,.46],[-.49,.32],[-.5,-.05],[-.46,-.29],[-.31,-.40]]
+    .map(([x,z])=>[x*beam,z*length]);
+  masonryOutline(g,hull,-.55,.72,ferryPaint.stripe);
+  masonryOutline(g,hull,.17,motor?1.75:3.2,ferryPaint.hull);
+  masonryOutline(g,hull,motor?1.9:3.34,.24,feather);
+  const decks=motor?1:2;
+  for(let deck=0;deck<decks;deck++) {
+    const y=(motor?2:3.55)+deck*2.9;
+    const width=beam*(deck===0?.81:.71), depth=length*(deck===0?.70:.59);
+    box(g,width,2.52,depth,0,y+1.26,0,feather);
+    box(g,width+.45,.24,depth+.75,0,y+2.57,0,feather);
+    for(const side of [-1,1]) {
+      for(let z=-depth/2+1.8;z<depth/2-1;z+=2.45) {
+        box(g,.10,.95,1.65,side*width/2,y+1.5,z,ferryPaint.windows);
+      }
+      box(g,.12,.22,depth,side*width/2,y+.62,0,motor?ferryPaint.motor:ferryPaint.funnel);
+      box(g,width*.83,.92,.10,0,y+1.61,side*depth/2,ferryPaint.windows);
+    }
+  }
+  const bridgeY=motor?5.5:10.3;
+  box(g,beam*.52,1.85,length*.14,0,bridgeY,-length*.25,feather);
+  box(g,beam*.46,.76,.10,0,bridgeY+.15,-length*.32,ferryPaint.windows);
+  for(const side of [-1,1]) {
+    for(const z of [-length*.19,length*.19]) {
+      const ring=model(g,new T.TorusGeometry(.42,.10,6,12),ferryPaint.lifeRing,side*beam*.42,motor?3.1:5,z);
+      ring.rotation.y=Math.PI/2;
+    }
+  }
+  if(!motor) {
+    column(g,.95,1.08,3.75,0,11.3,length*.14,ferryPaint.funnel);
+    column(g,.97,.97,.72,0,13.19,length*.14,ferryPaint.hull);
+  }
+  column(g,.06,.13,motor?3.4:5,0,bridgeY+2,-length*.24,feather);
+  batchLandmark(g);
+  g.userData.wake=[];
+  for(const side of [-1,1]) {
+    const wake = new T.BufferGeometry();
+    wake.setAttribute('position',new T.Float32BufferAttribute([
+      side*beam*.18,0,length*.44,side*13,0,length*.5+52,side*9,0,length*.5+52,
+      side*beam*.18,0,length*.44,side*9,0,length*.5+52,side*beam*.09,0,length*.51
+    ],3));
+    g.userData.wake.push(model(g,wake,ferryPaint.wake,0,.28,0));
+  }
+  g.name=line.vessel;
+  return g;
 }
