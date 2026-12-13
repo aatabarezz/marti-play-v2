@@ -775,11 +775,214 @@ function halicCrossing(g,item) {
   }
 }
 
+function galatasarayIslet(group,item) {
+  masonryOutline(group,item.outline,-1.25,2.88,fortressStone);
+  masonryOutline(group,item.outline,1.63,.40,palaceMarble);
+  const decks=new T.Group();
+  decks.rotation.y=.94;
+  group.add(decks);
+  const poolWater=new T.MeshPhongMaterial({color:0x258eac,shininess:78});
+  const timber=new T.MeshLambertMaterial({color:0xa48766});
+  const timberSeam=new T.MeshLambertMaterial({color:0x836a51});
+  box(decks,124,.17,24,-4,2.10,3,timber);
+  for(let z=-8;z<15;z+=.57) box(decks,124,.012,.030,-4,2.194,z,timberSeam);
+  box(decks,47,.40,18.6,-28,2.14,2,stone);
+  box(decks,44,.035,15.6,-28,2.37,2,poolWater);
+  for(const side of [-1,1]) {
+    box(decks,46,.17,.72,-28,2.45,2+side*8.35,palaceMarble);
+    box(decks,.72,.17,16.9,-28+side*22.72,2.45,2,palaceMarble);
+    box(decks,117,.13,.13,-1,2.92,side*14.2,lead);
+    for(let x=-58;x<58;x+=4.1) box(decks,.12,.93,.12,x,2.49,side*14.2,sandstone);
+  }
+  const charcoal=new T.MeshLambertMaterial({color:0x303f45});
+  box(decks,48,4.6,19,40,4.26,-1,charcoal);
+  box(decks,51,.32,21.4,40,6.65,-1,lead);
+  box(decks,51,.76,.16,40,3.17,8.62,charcoal);
+  box(decks,51,.22,5,40,5.4,9.8,palaceMarble);
+  box(decks,35,.15,5,34,2.11,16.7,timber);
+  for(let x=12;x<=59;x+=6) {
+    column(decks,.08,.11,3.2,x,3.76,12,sandstone);
+  }
+  for(const x of [-61,-55,1,8]) {
+    box(decks,2.15,.47,1.34,x,2.42,12,stone);
+    model(decks,new T.SphereGeometry(.68,8,5),grassPitch,x,2.90,12).scale.set(1.4,.64,1);
+  }
+  for(const x of [-69,-56,-43]) {
+    box(decks,.19,1.6,.23,x,1.46,20.9,dark);
+  }
+  for(const side of [-1,1]) for(let x=19;x<63;x+=3.15) {
+    box(decks,2.47,2.68,.095,x,4.18,-1+side*9.53,shadedGlass);
+    box(decks,.17,3.3,.27,x+1.45,4.20,-1+side*9.57,sandstone);
+  }
+  const red=new T.MeshLambertMaterial({color:0xa82727});
+  const yellow=new T.MeshLambertMaterial({color:0xe6aa32});
+  for(const x of [6,13]) column(decks,.068,.093,9.1,x,6.68,10.7,sandstone);
+  box(decks,2.76,.85,.045,7.38,10.48,10.72,red);
+  box(decks,2.76,.85,.045,7.38,9.63,10.72,yellow);
+  box(decks,2.76,1.70,.045,14.38,10.05,10.72,red);
+  box(decks,.96,4.08,.84,18.6,4.16,11,palaceMarble);
+  box(decks,1.10,.14,1.02,18.6,6.27,11,lead);
+}
+
+function pierRoof(group,width,depth,eave,rise,finish,x=0,z=0) {
+  const w=width/2,d=depth/2;
+  return model(group,citySurface([
+    -w,eave,-d, w,eave,-d, w,eave,d, -w,eave,d,
+    -w*.72,eave+rise,0, w*.72,eave+rise,0
+  ],[0,4,5,0,5,1,1,5,2,2,5,4,2,4,3,3,4,0]),finish,x,0,z);
+}
+
+function pierSign(group,name,width,y,z,{darkSign=false,flip=false}={}) {
+  if(typeof document==='undefined') return;
+  const canvas=document.createElement('canvas');
+  canvas.width=1024;canvas.height=128;
+  const context=canvas.getContext('2d');
+  context.fillStyle=darkSign?'#29373e':'#efe9df';
+  context.fillRect(0,0,canvas.width,canvas.height);
+  context.fillStyle=darkSign?'#f1ecdf':'#253540';
+  context.textBaseline='middle';
+  context.textAlign='center';
+  context.font='bold 62px sans-serif';
+  context.fillText(name,512,66,960);
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  const material=new T.MeshBasicMaterial({map});
+  model(group,new T.PlaneGeometry(width,width/8),material,0,y,z).rotation.y=flip?0:Math.PI;
+}
+
+function pierApron(group,length,depth,elevation) {
+  box(group,length,.56,depth,0,elevation-.27,0,dark);
+  box(group,length,.16,depth,0,elevation,0,stone);
+  const front=-depth/2;
+  for(let x=-length/2+1.8;x<length/2-1;x+=4.7) {
+    box(group,.45,.80,.72,x,elevation-.24,front+.06,dark);
+    column(group,.14,.24,.43,x,elevation+.29,front+1.03,gold);
+  }
+  for(const side of [-1,1]) {
+    box(group,.075,.11,depth-2,side*(length/2-.33),elevation+1.04,0,lead);
+    for(let z=-depth/2+1;z<depth/2-1;z+=2.15) {
+      box(group,.082,1.04,.092,side*(length/2-.33),elevation+.55,z,lead);
+    }
+  }
+}
+
+function pierGlazing(group,length,depth,y,height,step,trim=palaceMarble) {
+  for(const side of [-1,1]) {
+    const face=side*(depth/2+.03);
+    box(group,length-.6,height,.075,0,y,face,shadedGlass);
+    for(let x=-length/2+.4;x<length/2-.25;x+=step) {
+      box(group,.15,height+.15,.13,x,y,face+side*.045,trim);
+    }
+    box(group,length,.14,.18,0,y+height/2,face,trim);
+    box(group,length,.15,.18,0,y-height/2,face,trim);
+  }
+}
+
+function kadikoyOldPier(group) {
+  pierApron(group,42,19,1.1);
+  box(group,33.5,7.57,11.2,0,4.98,1.55,palaceMarble);
+  box(group,35.2,.27,12.5,0,8.91,1.55,stone);
+  pierRoof(group,34.8,12.7,9.0,2.13,tileRoof,0,1.55);
+  const tile=new T.MeshLambertMaterial({color:0x448890});
+  for(const side of [-1,1]) {
+    const face=1.55+side*5.64;
+    box(group,34,.17,.19,0,4.93,face,stone);
+    box(group,34,.25,.24,0,8.14,face,stone);
+    for(const x of [-12,-8,-4,0,4,8,12]) {
+      arch(group,1.54,2.87,x,5.24,face+side*.06,side<0?Math.PI:0);
+      box(group,1.76,.14,.29,x,5.24,face+side*.07,palaceMarble);
+      box(group,1.69,.45,.055,x,8.04,face+side*.11,tile);
+      box(group,.07,2.05,.065,x,6.38,face+side*.14,sandstone);
+      arch(group,x===0?2.04:1.61,2.63,x,1.41,face+side*.065,side<0?Math.PI:0);
+    }
+  }
+  for(const x of [-14.4,14.4]){
+    box(group,3.4,4.35,3.9,x,7.72,-3.34,palaceMarble);
+    box(group,3.65,.42,4.18,x,9.96,-3.34,stone);
+    drum(group,1.56,.65,x,9.78,-3.34,lead);
+    dome(group,1.66,1.93,x,10.42,-3.34,lead);
+    column(group,.036,.12,.66,x,12.51,-3.34,gold);
+  }
+  pierSign(group,'KADIKÖY ESKİ İSKELE',10.4,4.44,-4.14);
+  pierSign(group,'İSKELE KÜTÜPHANESİ',9.7,4.44,7.23,{flip:true});
+}
+
+function detailedPier(group,item) {
+  if(item.id==='kadikoy-eski') {kadikoyOldPier(group);return;}
+  const karakoy=item.id==='karakoy-iskele', eminonu=item.id==='eminonu-iskele';
+  const ido=item.id==='kadikoy-ido';
+  const length=karakoy?81:eminonu?28:ido?43:76;
+  const depth=karakoy?27.6:eminonu?18:ido?17:18;
+  const deck=1.1;
+  const hall=karakoy?73:eminonu?23.2:ido?38:70;
+  const hallDepth=karakoy?19.4:eminonu?12.15:ido?12.5:14.3;
+  const eave=karakoy?8.45:eminonu?5.35:ido?6.9:7.2;
+  const cap=eminonu?roof:ido?blueGlass:palaceMarble;
+  const fascia=karakoy?tileRoof:palaceMarble;
+  pierApron(group,length,depth,deck);
+  if(karakoy) {
+    box(group,81,3.5,27.6,0,-.22,0,lead);
+    box(group,16,.42,5.7,-44.8,1.12,.8,stone);
+    for(const z of [-1.91,3.51]) {
+      box(group,15,.09,.12,-44.8,2.23,z,lead);
+      for(let x=-51;x<-38;x+=2.6) box(group,.075,1.08,.075,x,1.70,z,lead);
+    }
+  } else box(group,length*.96,1.15,depth*.93,0,.52,0,lead);
+  box(group,hall,eave-deck,hallDepth,0,(eave+deck)/2,0,fascia);
+  pierGlazing(group,hall,hallDepth,deck+(eave-deck)*.41,(eave-deck)*.61,karakoy?2.80:2.35);
+  box(group,hall+2,.37,hallDepth+2.7,0,eave,0,cap);
+  if(eminonu) pierRoof(group,hall+2,hallDepth+2.7,eave+.18,1.45,lead);
+  if(karakoy) {
+    box(group,23,1.36,13,0,8.98,1.2,lead);
+    box(group,24,.20,14,0,9.72,1.2,palaceMarble);
+    const glazing=new T.MeshLambertMaterial({color:0x334e59});
+    for(const x of [-30,-24,24,30]) {
+      const porthole=model(group,new T.CylinderGeometry(.78,.78,.10,16),glazing,x,7.01,-hallDepth/2-.13);
+      porthole.rotation.x=Math.PI/2;
+      const rim=model(group,new T.TorusGeometry(.79,.07,6,16),sandstone,x,7.01,-hallDepth/2-.19);
+      rim.rotation.y=Math.PI;
+    }
+  }
+  if(ido) {
+    box(group,hall*.90,.44,hallDepth+1.27,0,5,0,blueGlass);
+    box(group,hall+1.1,.18,3.4,0,3.88,-hallDepth/2-1.13,palaceMarble);
+  }
+  if(item.id==='kadikoy-yeni') {
+    pierRoof(group,72,16.5,eave+.18,1.55,lead);
+    const balcony=-hallDepth/2-1.04;
+    box(group,56,.39,2.54,0,4.44,balcony,palaceMarble);
+    box(group,56,.105,.108,0,5.45,balcony-1.29,lead);
+    for(let x=-27.8;x<=28;x+=1.16) box(group,.068,.91,.087,x,5.02,balcony-1.29,lead);
+    for(let x=-24;x<=24;x+=8) {
+      const buoy=model(group,new T.TorusGeometry(.28,.066,7,16),brick,x,5.06,balcony-1.36);
+      buoy.rotation.y=Math.PI;
+    }
+    for(let x=-34;x<=34;x+=3.2) {
+      model(group,new T.TorusGeometry(.46,.15,6,14),dark,x,.63,-depth/2-.11).rotation.y=Math.PI;
+    }
+    for(const x of [-13,13]) arch(group,3.4,2.67,x,1.29,-hallDepth/2-.065,Math.PI);
+    box(group,4.2,2.55,.12,0,2.49,-hallDepth/2-.09,palaceMarble);
+    for(const x of [-1.02,1.02]) box(group,1.03,1.70,.055,x,2.55,-hallDepth/2-.18,shadedGlass);
+
+  }
+  const front=-depth/2;
+  for(const x of [-hall*.34,hall*.34]) {
+    box(group,5.5,.17,4.2,x,deck+.08,front+1.93,stone);
+    box(group,5.4,.18,3.7,x,4.12,front+1.66,cap);
+    for(const rail of [-2.41,2.41]) box(group,.12,2.93,.15,x+rail,deck+1.41,front+.25,lead);
+  }
+  const text=karakoy?'KARAKÖY':eminonu?'EMİNÖNÜ · KADIKÖY':ido?'İDO KADIKÖY İSKELESİ':'KADIKÖY İSKELESİ';
+  const newPier=item.id==='kadikoy-yeni';
+  pierSign(group,text,eminonu?9.5:14,newPier?4.21:eave-.48,-hallDepth/2-(newPier?2.35:.15),{darkSign:karakoy||ido});
+}
+
 export function landmark(item) {
   const g=new T.Group();
   g.position.set(item.position[0],item.ground || 0,item.position[1]);
   g.rotation.y=item.yaw || 0;
   switch(item.kind) {
+    case 'detailed-pier': detailedPier(g,item); break;
+    case 'galatasaray-islet': galatasarayIslet(g,item); break;
     case 'halic-crossing': halicCrossing(g,item); break;
     case 'kuleli':
       box(g,116,15,25,0,6.5,0,sandstone);

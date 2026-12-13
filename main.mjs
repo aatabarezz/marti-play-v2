@@ -9,6 +9,7 @@ import {refreshableIdo} from './ido.mjs';
 import {gullFlocks} from './flock.mjs';
 import {landmarkLighting} from './landmark-lighting.mjs';
 import {vesselEffects} from './vessel-effects.mjs';
+import {corridorSkyline} from './corridor-skyline.mjs';
 
 const element=id=>document.getElementById(id);
 function fail(error) {
@@ -54,6 +55,7 @@ async function start() {
   const {time,sky,update:relight,updateSeaWind,marineUniforms}=environment(scene);
   const tiles=streamer(scene,world);
   const marineLights=ferryLighting();
+  const skylineLandmarks=corridorSkyline(scene,world.landmarks);
   const mode=element('conditions');
   const report=element('weather');
   const windReport=element('wind');
@@ -74,6 +76,7 @@ async function start() {
     relight(bodies,activeWeather);
     const lighting=1-T.MathUtils.smoothstep(bodies.sun.altitude,-5,4);
     tiles.setWindowLight(lighting);
+    skylineLandmarks.setWindowLight(lighting);
     marineLights.update(lighting);
     const weatherLabel=selected!=='live' ? 'Gösterim' : weather ?
       'Hava '+istanbulTime.format(new Date(weather.sampledAt*1000)) : 'Örnek hava';
@@ -117,7 +120,8 @@ async function start() {
   const params=new URLSearchParams(location.search);
   const referenceView=params.get('view');
   const flock=gullFlocks(scene,tiles.groundAt,sound,{demo:referenceView==='martilar'});
-  scene.add(waterfront(world.waterfront || []));
+  scene.add(waterfront((world.waterfront || []).map(feature=>
+    feature.id===112174276?{...feature,kind:'pier'}:feature)));
   const bird=gull();scene.add(bird.root);
   const objects=world.landmarks.map(item=>landmark(item));scene.add(...objects);
   const nearbyModels=new Map();
@@ -188,14 +192,21 @@ async function start() {
   resize();addEventListener('resize',resize);
   const testing=deterministic;
   const cityViews={
-    kuleli:[-245,61,43],'hilton-harbiye':[-156,63,-72],
+    'kadikoy-eski':[-38,30,-120],'kadikoy-yeni':[-77,39,-95],'kadikoy-ido':[-97,34,-74],
+    'karakoy-iskele':[130,29,12],'eminonu-iskele':[94,41,-57],
+    levent:[670,205,390],maslak:[570,194,260],'kuzey-silueti':[4800,280,4750],
+    'galatasaray-adasi':[-166,39,63],kuleli:[-245,61,43],'hilton-harbiye':[-156,63,-72],
     'halic-metro':[207,82,178],'ataturk-koprusu':[180,76,190],'halic-koprusu':[260,105,205],
     tupras:[320,108,230],suzer:[250,85,160],swissotel:[270,55,180],
     galataport:[225,85,300],'galataport-cruise':[240,75,285],
     camlica:[-870,165,410],tersane:[0,79,270],koc:[-135,46,155],
     dikilitas:[-57,21,45],'alman-cesmesi':[-53,14,30]
   };
-  const cityFocus=Object.hasOwn(cityViews,referenceView)?world.landmarks.find(item=>item.id===referenceView):null;
+  const districtViews={levent:'kanyon',maslak:'spine-tower','kuzey-silueti':'istanbul-sapphire'};
+  const focusId=districtViews[referenceView] ?? referenceView;
+  const cityFocus=world.landmarks.find(item=>item.id===focusId &&
+    (Object.hasOwn(cityViews,referenceView)||item.kind==='corridor'));
+  const cityOffset=cityViews[referenceView] ?? (cityFocus&&[165,Math.max(38,cityFocus.height*.72),185]);
   const slowView=cityFocus||['balat','zeyrek','martilar','haydarpasa','haydarpasa-iskele','vapurlar','yanasma','baris-manco','ido','ido-damen','ido-yenikapi'].includes(referenceView);
   const still=testing && params.has('still');
   const viewpoints={
@@ -211,11 +222,11 @@ async function start() {
   const ideal=new T.Vector3(), look=new T.Vector3(), velocity=new T.Vector3();
   function reset() {
     if(cityFocus) {
-      const [x,y,z]=cityViews[referenceView];
+      const [x,y,z]=cityOffset;
       position.set(cityFocus.position[0]+x,(cityFocus.ground||0)+y,cityFocus.position[1]+z);
     } else position.fromArray(Object.hasOwn(viewpoints,referenceView) ? viewpoints[referenceView] : [460,116,-580]);
     const referenceStop=route.findIndex(item=>item.id===referenceView);
-    const focus=route[referenceStop] || world.landmarks.find(item=>item.id===referenceView) ||
+    const focus=cityFocus || route[referenceStop] || world.landmarks.find(item=>item.id===referenceView) ||
       (['uskudar','strait'].includes(referenceView) ? route.find(item=>item.id==='maiden') : route[0]);
     yaw=referenceView==='balat' || referenceView==='martilar' ? -2.88 : referenceView==='zeyrek' ? 1.50 :
       referenceView==='galata-koprusu' ? -1.47 : referenceView==='ido-yenikapi' ? .80 : ['ido','ido-damen'].includes(referenceView) ? 2.30 : referenceView==='baris-manco' ? -1.51 : referenceView==='yanasma' ? -1.69 : referenceView==='vapurlar' ? -2.57 : referenceView==='adalar' ? Math.PI : referenceView==='ufuk' ? .48 :
@@ -306,6 +317,7 @@ async function start() {
     renderer.render(scene,camera);
   });
   if(testing) window.martiDiagnostics=()=>({position:position.toArray(),yaw,checkpoint,frameMs,
+    districtSkyline:skylineLandmarks.stats(camera,position),
     conditions:{mode:mode.value,bodies,nightLighting:marineLights.level,...activeWeather},ground:tiles.groundAt(position.x,position.z),windVelocity:windVelocity.toArray(),gustFraction,surgeFraction,
     audio:{playing:sound.playing(),rms:sound.rms(),clips:sound.clips()},flock:flock.stats(),ferries:ferries.stats(),models:[...loadedModels],groundSpeed,frames:[...frameIntervals],renderer:renderer.info.render.calls,coverage:world.coverage, ...tiles.stats()});
 }
