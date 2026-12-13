@@ -1,0 +1,55 @@
+{
+  "runs": {
+    "V1": {
+      "sarayburnu": [
+        {
+          "fps": [
+            62.5,
+            62.5
+          ],
+          "frames": 1250
+        }
+      ],
+      "karakoy": [
+        {
+          "fps": [
+            62.5,
+            62.5
+          ],
+          "frames": 1250
+        }
+      ]
+    },
+    "V2": {
+      "sarayburnu": [
+        {
+          "fps": [
+            62.5,
+            58
+          ],
+          "frames": 1237
+        }
+      ],
+      "karakoy": [
+        {
+          "fps": [
+            62.5,
+            45.1
+          ],
+          "frames": 1230
+        }
+      ]
+    }
+  },
+  "visual": {},
+  "ui": {
+    "V1": {
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+      "errors": []
+    },
+    "V2": {
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+      "errors": []
+    }
+  }
+}
