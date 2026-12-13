@@ -101,7 +101,7 @@ export function environment(scene) {
       void main(){
         vec2 grid=position.xz;
         vec2 center=round(cameraPosition.xz/8.)*8.;
-        vec2 p=center+sign(grid)*pow(abs(grid),vec2(3.))*23500.;
+        vec2 p=center+sign(grid)*pow(abs(grid),vec2(3.))*52000.;
         vec3 phase=waves(p);
         float fade=1.-smoothstep(70.,220.,length(p-center));
         float displacement=dot(sin(phase),vec3(.24,.11,.055))*waveStrength*fade;

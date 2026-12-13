@@ -17,12 +17,26 @@ async function start() {
   if (world.coverage!=='sketch') {
     const link=document.createElement('a');
     link.href='https://www.openstreetmap.org/copyright';link.textContent=world.attribution;
-    element('source').append(link,world.coverage==='osm-land' ? ' · OSM kıyısı (20 m), arazi düz' :
+    element('source').append(link,world.coverage==='osm-land' ? ' · OSM kıyısı (20 m)' :
       world.coverage==='hybrid' ? ' · Kısmi veri, kıyı yaklaşık' : ' · Yaklaşık kıyı ve yapı yükseklikleri');
   } else {
     const link=document.createElement('a');
     link.href='https://www.openstreetmap.org/copyright';link.textContent='Köprü · OSM';
     element('source').append('Şematik kıyı ve yapılar · ',link);
+  }
+  if(world.elevation) {
+    const link=document.createElement('a');
+    link.href=world.elevation.license;
+    link.textContent='Copernicus DEM';
+    link.title=world.elevation.attribution;
+    element('source').append(' · ',link);
+  }
+  if(world.landCover) {
+    const link=document.createElement('a');
+    link.href=world.landCover.record;
+    link.textContent='ESA WorldCover';
+    link.title=world.landCover.attribution;
+    element('source').append(' · ',link);
   }
   const scene=new T.Scene();
   const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -30,7 +44,7 @@ async function start() {
   element('flight').prepend(renderer.domElement);
   renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();fail(Error('WebGL context lost'));});
   renderer.domElement.addEventListener('webglcontextrestored',()=>{element('error').hidden=true;});
-  const camera=new T.PerspectiveCamera(64,1,.5,14500);
+  const camera=new T.PerspectiveCamera(64,1,.5,world.skyline?52000:14500);
   const {time,sky,update:relight}=environment(scene);
   const mode=element('conditions');
   const report=element('weather');
@@ -104,18 +118,22 @@ async function start() {
   resize();addEventListener('resize',resize);
   const params=new URLSearchParams(location.search);
   const testing=deterministic;
-  const referenceView=testing ? params.get('view') : null;
+  const referenceView=params.get('view');
+  const viewpoints={
+    hagia:[-220,117,875],blue:[-805,115,945],topkapi:[420,125,545],
+    ufuk:[1850,300,-1060],strait:[2050,34,-1500],uskudar:[2350,142,-970],
+    adalar:[6900,310,14930]
+  };
   let yaw,pitch,speed,checkpoint,bank;
   const position=new T.Vector3(), forward=new T.Vector3(), target=new T.Vector3();
   const right=new T.Vector2();
   const ideal=new T.Vector3(), look=new T.Vector3(), velocity=new T.Vector3();
   function reset() {
-    if(referenceView==='strait') position.set(2050,34,-1500);
-    else if(referenceView==='uskudar') position.set(2350,142,-970);
-    else if(referenceView==='adalar') position.set(6900,310,14930);
-    else position.set(460,116,-580);
-    const focus=['uskudar','strait'].includes(referenceView) ? route[4] : route[0];
-    yaw=referenceView==='adalar' ? Math.PI : Math.atan2(focus.position[0]-position.x,position.z-focus.position[1]);
+    position.fromArray(Object.hasOwn(viewpoints,referenceView) ? viewpoints[referenceView] : [460,116,-580]);
+    const focus=route.find(item=>item.id===referenceView) ||
+      (['uskudar','strait'].includes(referenceView) ? route[4] : route[0]);
+    yaw=referenceView==='adalar' ? Math.PI : referenceView==='ufuk' ? .48 :
+      Math.atan2(focus.position[0]-position.x,position.z-focus.position[1]);
     pitch=0;speed=24;checkpoint=0;bank=0;keys.clear();
     camera.position.set(position.x-12*Math.sin(yaw),position.y+5,position.z+12*Math.cos(yaw));
   }
@@ -151,7 +169,7 @@ async function start() {
     const [west,north,east,south]=world.bounds;
     position.x=T.MathUtils.clamp(position.x,west,east);
     position.z=T.MathUtils.clamp(position.z,north,south);
-    position.y=T.MathUtils.clamp(position.y,8,460);
+    position.y=T.MathUtils.clamp(position.y,tiles.groundAt(position.x,position.z)+8,480);
     bird.root.position.copy(position);bird.root.rotation.set(pitch,-yaw,bank,'YXZ');
     bird.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*Math.sin(seconds*8)*(.16+.10*Math.tanh(gust*.18));});
     ideal.copy(position).addScaledVector(forward,-14);ideal.y+=5.5;
@@ -162,7 +180,7 @@ async function start() {
     const next=route[checkpoint];
     marker.visible=Boolean(next);
     if(next) {
-      target.set(next.position[0],Math.max(82,next.height+16),next.position[1]);
+      target.set(next.position[0],Math.max(82,(next.ground || 0)+next.height+16),next.position[1]);
       marker.position.copy(target);
       marker.rotation.y=-yaw;
       distance=Math.hypot(position.x-target.x,position.z-target.z);
@@ -186,6 +204,6 @@ async function start() {
     renderer.render(scene,camera);
   });
   if(testing) window.martiDiagnostics=()=>({position:position.toArray(),yaw,checkpoint,frameMs,
-    conditions:{mode:mode.value,bodies,...activeWeather},windVelocity:windVelocity.toArray(),gustFraction,groundSpeed,frames:[...frameIntervals],renderer:renderer.info.render.calls,coverage:world.coverage, ...tiles.stats()});
+    conditions:{mode:mode.value,bodies,...activeWeather},ground:tiles.groundAt(position.x,position.z),windVelocity:windVelocity.toArray(),gustFraction,groundSpeed,frames:[...frameIntervals],renderer:renderer.info.render.calls,coverage:world.coverage, ...tiles.stats()});
 }
 start().catch(fail);
