@@ -18,7 +18,8 @@ const ports={
 };
 const offshore=[[-4070,6610],[-3100,5450],[-2420,3650],[-1760,2270]];
 const crossing=[[-1350,2180],[-540,2440],[380,2540],[1250,2650],[2050,2760]];
-const speed=29*1852/3600;
+const knots=value=>value*1852/3600;
+const cruise=knots(29);
 const dwell=600;
 const vector=([x,z])=>new Vector3(x,0,z);
 const reversed=points=>[...points].reverse();
@@ -26,11 +27,30 @@ const reversed=points=>[...points].reverse();
 function makeLeg(points,from,to) {
   // Centripetal splines round the bends through the sea-side entrances.
   const curve=new CatmullRomCurve3(points.map(vector));
-  curve.arcLengthDivisions=points.length*140;
+  const samplesPerSpan=140;
+  curve.arcLengthDivisions=(points.length-1)*samplesPerSpan;
+  const lengths=curve.getLengths();
   const length=curve.getLength();
-  const ramp=Math.min(75,Math.sqrt(length*75/speed));
-  const peak=speed*ramp/75;
-  return {curve,length,ramp,peak,duration:length/peak+ramp,from,to};
+  const stops=[[0,0],[cruise*75/2,cruise]];
+  if(to) {
+    const entrance=lengths[(points.length-ports[to].inbound.length)*samplesPerSpan];
+    // Slow on the seaward approach, then hold manoeuvring speed through the final bend.
+    stops.push([entrance-480,cruise],[entrance,knots(8)],[length-400,knots(8)],
+      [length-240,knots(5)],[length-25,knots(5)]);
+  } else {
+    stops.push([length-cruise*75/2,cruise]);
+  }
+  stops.push([length,0]);
+
+  let duration=0;
+  const phases=stops.slice(1).map(([end,targetSpeed],index)=>{
+    const [distance,speed]=stops[index];
+    const time=2*(end-distance)/(speed+targetSpeed);
+    const phase={distance,speed,start:duration,end:duration+time,acceleration:(targetSpeed-speed)/time};
+    duration+=time;
+    return phase;
+  });
+  return {curve,length,phases,duration,from,to};
 }
 
 export const idoWaterLegs={
@@ -118,12 +138,12 @@ const heading=tangent=>Math.atan2(-tangent.x,-tangent.z);
 const turnAngle=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 
 export function idoState(leg,elapsed,arrivalHeading) {
-  const {curve,length,duration,ramp,peak}=leg;
-  const remaining=duration-elapsed;
-  if(remaining<=1e-6) return {position:curve.getPointAt(1),rotation:heading(curve.getTangentAt(1)),speed:0,quay:ports[leg.to]?.quay};
-  const distance=elapsed<=0?0:
-    elapsed<ramp?peak*elapsed**2/(2*ramp):
-    remaining<ramp?length-peak*remaining**2/(2*ramp):peak*(elapsed-ramp/2);
+  const {curve,length,duration,phases}=leg;
+  if(duration-elapsed<=1e-6) return {position:curve.getPointAt(1),rotation:heading(curve.getTangentAt(1)),speed:0,quay:ports[leg.to]?.quay};
+  const time=Math.max(0,elapsed);
+  const phase=phases.find(phase=>time<phase.end);
+  const delta=time-phase.start;
+  const distance=phase.distance+phase.speed*delta+phase.acceleration*delta**2/2;
   const progress=Math.max(0,Math.min(1,distance/length));
   const position=curve.getPointAt(progress);
   let rotation=heading(curve.getTangentAt(progress));
@@ -133,7 +153,7 @@ export function idoState(leg,elapsed,arrivalHeading) {
     const fraction=Math.max(0,Math.min(1,(distance-100)/120));
     rotation=backingHeading+turnAngle(backingHeading,rotation)*fraction*fraction*(3-2*fraction);
   }
-  return {position,rotation,speed:peak*Math.max(0,Math.min(1,elapsed/ramp,remaining/ramp))};
+  return {position,rotation,speed:phase.speed+phase.acceleration*delta};
 }
 
 export function scheduledIdo(now,trips=fallbackTrips) {
