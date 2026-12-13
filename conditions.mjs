@@ -61,8 +61,3 @@ export function downwind(bearing) {
   return [-Math.sin(angle),Math.cos(angle)];
 }
 
-export function gustAt(seconds,x,z) {
-  const pulse=Math.max(0,Math.sin(seconds*.61+x*.004+z*.002));
-  const variation=.62+.38*Math.sin(seconds*1.19-x*.002+z*.006)**2;
-  return pulse*pulse*variation;
-}

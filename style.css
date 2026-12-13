@@ -42,3 +42,9 @@ footer>span:first-child{display:none}.telemetry{right:14px;bottom:110px}.telemet
   header{gap:6px}.flight-options{font-size:11px}
   .flight-options select,.flight-options button{padding:5px 4px}.brand{letter-spacing:.08em}
 }
+
+#wind-audio{position:absolute;bottom:78px;left:32px;font-size:13px}
+#wind-audio[aria-pressed="true"]{border-color:#ffe1a0;color:#ffdfa5}
+@media(max-width:680px),(pointer:coarse){
+  #wind-audio{bottom:181px;left:14px;font-size:12px}
+}

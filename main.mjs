@@ -1,8 +1,9 @@
 import * as T from 'three';
 import {gull,landmark,waterfront} from './scene.mjs';
 import {environment} from './atmosphere.mjs';
-import {downwind, fetchWeather, gustAt, istanbulTime, offline, previewDate, previews, skyPositions} from './conditions.mjs';
+import {downwind, fetchWeather, istanbulTime, offline, previewDate, previews, skyPositions} from './conditions.mjs';
 import {streamer} from './stream.mjs';
+import {windAudio,windSchedule} from './wind.mjs';
 
 const element=id=>document.getElementById(id);
 function fail(error) {
@@ -45,13 +46,18 @@ async function start() {
   renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();fail(Error('WebGL context lost'));});
   renderer.domElement.addEventListener('webglcontextrestored',()=>{element('error').hidden=true;});
   const camera=new T.PerspectiveCamera(64,1,.5,world.skyline?52000:14500);
-  const {time,sky,update:relight}=environment(scene);
+  const {time,sky,update:relight,updateSeaWind}=environment(scene);
   const mode=element('conditions');
   const report=element('weather');
   const windReport=element('wind');
   const windHeading=new T.Vector2(), windVelocity=new T.Vector3();
-  let weather=null, bodies, activeWeather=offline, gustFraction=0;
-  let groundSpeed=0;
+  let weather=null, bodies, activeWeather=offline, gustFraction=0,surgeFraction=0;
+  let groundSpeed=0,windSeconds=0,seaWind=offline.wind;
+  let sampleWind=windSchedule();
+  function resetWind() {
+    sampleWind=windSchedule({demo:mode.value==='storm'});
+    windSeconds=0;seaWind=activeWeather.wind;
+  }
   function updateConditions() {
     const selected=mode.value;
     const date=selected==='live' ? new Date() : previewDate(selected,world.origin);
@@ -69,7 +75,7 @@ async function start() {
     weather=await fetchWeather(world.origin).catch(()=>null);
     updateConditions();
   }
-  mode.addEventListener('change',updateConditions);
+  mode.addEventListener('change',()=>{updateConditions();resetWind();});
   updateConditions();
   const deterministic=new URLSearchParams(location.search).has('diagnostics');
   if(!deterministic) {
@@ -77,6 +83,26 @@ async function start() {
     setInterval(refreshWeather,15*60*1000);
     setInterval(updateConditions,30*1000);
   }
+  const sound=windAudio({analyse:deterministic}),soundButton=element('wind-audio');
+  let soundRequested=false,gestureUsed=false;
+  soundButton.hidden=!sound.supported;
+  async function setSound(enable) {
+    soundRequested=enable;
+    const played=await sound.setEnabled(enable);
+    if(soundRequested!==enable) return;
+    soundButton.setAttribute('aria-pressed',String(played));
+    if(enable && !played) soundRequested=false;
+  }
+  function flightGesture() {
+    if(gestureUsed || !sound.supported) return;
+    gestureUsed=true;
+    void setSound(true);
+  }
+  soundButton.addEventListener('click',()=>{
+    gestureUsed=true;
+    void setSound(!soundRequested);
+  });
+  renderer.domElement.addEventListener('pointerdown',flightGesture,{once:true});
   const tiles=streamer(scene,world);
   scene.add(waterfront(world.waterfront || []));
   const bird=gull();scene.add(bird.root);
@@ -103,11 +129,11 @@ async function start() {
   const marker=new T.Mesh(new T.TorusGeometry(41,2,7,28),new T.MeshBasicMaterial({color:0xffd087}));
   scene.add(marker);
   const keys=new Set(), valid=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyS']);
-  addEventListener('keydown',event=>{if(!(event.target instanceof HTMLSelectElement) && valid.has(event.code)){event.preventDefault();keys.add(event.code);}});
+  addEventListener('keydown',event=>{if(!(event.target instanceof HTMLSelectElement) && valid.has(event.code)){event.preventDefault();flightGesture();keys.add(event.code);}});
   addEventListener('keyup',event=>keys.delete(event.code));
   addEventListener('blur',()=>keys.clear());
   for(const button of document.querySelectorAll('[data-key]')) {
-    button.addEventListener('pointerdown',event=>{button.setPointerCapture(event.pointerId);keys.add(button.dataset.key);});
+    button.addEventListener('pointerdown',event=>{flightGesture();button.setPointerCapture(event.pointerId);keys.add(button.dataset.key);});
     button.addEventListener('lostpointercapture',()=>keys.delete(button.dataset.key));
   }
   const resize=()=>{
@@ -139,7 +165,7 @@ async function start() {
     yaw=referenceView==='balat' ? -2.88 : referenceView==='zeyrek' ? 1.50 :
       referenceView==='adalar' ? Math.PI : referenceView==='ufuk' ? .48 :
       Math.atan2(focus.position[0]-position.x,position.z-focus.position[1]);
-    pitch=0;speed=streetView?12:24;checkpoint=Math.max(0,referenceStop);bank=0;keys.clear();
+    pitch=0;speed=streetView?12:24;checkpoint=Math.max(0,referenceStop);bank=0;keys.clear();resetWind();
     camera.position.set(position.x-12*Math.sin(yaw),position.y+5,position.z+12*Math.cos(yaw));
   }
   element('reset').addEventListener('click',reset);reset();
@@ -156,9 +182,15 @@ async function start() {
     const climb=Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown'));
     const throttle=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
     const seconds=now/1000;
-    gustFraction=gustAt(seconds,position.x,position.z);
-    const gust=(activeWeather.gust-activeWeather.wind)*gustFraction;
-    const windSpeed=activeWeather.wind+gust;
+    windSeconds+=still ? 0 : Math.max(0,Math.min(elapsed/1000,.25));
+    const event=sampleWind(windSeconds);
+    gustFraction=event.gust;surgeFraction=event.surge;
+    const headroom=activeWeather.gust-activeWeather.wind;
+    const gust=Math.max(3.5,headroom)*gustFraction;
+    const surge=Math.max(3,headroom*.64+activeWeather.wind*.1)*surgeFraction;
+    const windSpeed=activeWeather.wind+surge+gust;
+    seaWind=T.MathUtils.damp(seaWind,activeWeather.wind+surge+gust*.25,.39,dt);
+    updateSeaWind(seaWind);
     const crosswind=windHeading.dot(right.set(Math.cos(yaw),Math.sin(yaw)));
     const buffeting=Math.sin(seconds*2.8+position.x*.019);
     const gustRoll=.36*Math.tanh(crosswind*gust*.20);
@@ -170,6 +202,7 @@ async function start() {
     windVelocity.set(windHeading.x*windSpeed,.20*gust*buffeting,windHeading.y*windSpeed);
     velocity.copy(forward).multiplyScalar(speed).add(windVelocity);
     groundSpeed=Math.hypot(velocity.x,velocity.z);
+    sound.update(windSpeed,speed,gustFraction,surgeFraction);
     position.addScaledVector(velocity,dt);
     const [west,north,east,south]=world.bounds;
     position.x=T.MathUtils.clamp(position.x,west,east);
@@ -209,6 +242,7 @@ async function start() {
     renderer.render(scene,camera);
   });
   if(testing) window.martiDiagnostics=()=>({position:position.toArray(),yaw,checkpoint,frameMs,
-    conditions:{mode:mode.value,bodies,...activeWeather},ground:tiles.groundAt(position.x,position.z),windVelocity:windVelocity.toArray(),gustFraction,groundSpeed,frames:[...frameIntervals],renderer:renderer.info.render.calls,coverage:world.coverage, ...tiles.stats()});
+    conditions:{mode:mode.value,bodies,...activeWeather},ground:tiles.groundAt(position.x,position.z),windVelocity:windVelocity.toArray(),gustFraction,surgeFraction,
+    audio:{playing:sound.playing(),rms:sound.rms()},groundSpeed,frames:[...frameIntervals],renderer:renderer.info.render.calls,coverage:world.coverage, ...tiles.stats()});
 }
 start().catch(fail);

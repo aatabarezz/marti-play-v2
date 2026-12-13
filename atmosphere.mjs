@@ -181,6 +181,11 @@ export function environment(scene) {
   }));
   water.frustumCulled=false;scene.add(water);
 
+  function updateSeaWind(speed) {
+    uniforms.waveStrength.value=T.MathUtils.clamp(.65+speed*.12,.65,2.45);
+    uniforms.whitecaps.value=T.MathUtils.smoothstep(speed,8,15);
+  }
+
   function update(bodies,weather) {
     uniforms.sun.value.fromArray(bodies.sun.vector);
     uniforms.moon.value.fromArray(bodies.moon.vector);
@@ -190,8 +195,6 @@ export function environment(scene) {
     uniforms.coverage.value=weather.cloud;
     uniforms.daylight.value=day;
     uniforms.twilight.value=twilight;
-    uniforms.waveStrength.value=T.MathUtils.clamp(.65+weather.wind*.12,.65,2.45);
-    uniforms.whitecaps.value=T.MathUtils.smoothstep(weather.wind,8,15);
     uniforms.fogDensity.value=1.98/T.MathUtils.clamp(weather.fog ? Math.min(1000,weather.visibility) :
       weather.visibility,160,45000);
     uniforms.haze.value.setRGB(.014+.39*day+.10*twilight,.025+.45*day,.054+.48*day);
@@ -204,5 +207,5 @@ export function environment(scene) {
       (1-weather.cloud*.75);
     fill.intensity=.27+1.15*day;
   }
-  return {time,sky,update};
+  return {time,sky,update,updateSeaWind};
 }
