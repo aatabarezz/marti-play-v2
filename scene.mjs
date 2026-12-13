@@ -176,6 +176,133 @@ function topkapi(g,parts={}) {
   }
 }
 
+function masonryOutline(g,outline,y,height,material,holes=[]) {
+  const path=(shape,ring)=>{
+    shape.moveTo(ring[0][0],-ring[0][1]);
+    for(const [x,z] of ring.slice(1)) shape.lineTo(x,-z);
+    shape.closePath();
+  };
+  const shape=new T.Shape();
+  path(shape,outline);
+  for(const ring of holes) {
+    const hole=new T.Path();path(hole,ring);shape.holes.push(hole);
+  }
+  const geometry=new T.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false}).rotateX(-Math.PI/2);
+  model(g,geometry,material,0,y,0);
+}
+
+function galleryRoof(g,a,b,width,rise,material,vaulted=false,depth=.4) {
+  const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz);
+  if(length<.1) return;
+  const profile=new T.Shape();
+  profile.moveTo(-width/2,-depth);
+  profile.lineTo(-width/2,0);
+  if(vaulted) profile.quadraticCurveTo(0,rise*2,width/2,0);
+  else {profile.lineTo(0,rise);profile.lineTo(width/2,0);}
+  profile.lineTo(width/2,-depth);
+  profile.closePath();
+  const mesh=model(g,new T.ExtrudeGeometry(profile,{depth:length+.4,steps:1,bevelEnabled:false}),
+    material,a[0],a[1],a[2]);
+  mesh.rotation.y=Math.atan2(dx,dz);
+  // The aisle follows the ground profile without tilting its cross section.
+  const position=mesh.geometry.attributes.position;
+  for(let i=0;i<position.count;i++) position.setY(i,position.getY(i)+position.getZ(i)/length*(b[1]-a[1]));
+  mesh.geometry.computeVertexNormals();
+}
+
+function grandBazaar(g,item) {
+  const sections=[
+    {width:47,depth:31,yaw:.2,rows:3,columns:5,radius:4.6,height:10},
+    {width:33,depth:40,yaw:.04,rows:5,columns:4,radius:3.9,height:9}
+  ];
+  sections.forEach(({width,depth,yaw,rows,columns,radius,height},i)=>{
+    const bedesten=new T.Group();
+    bedesten.position.fromArray(item.outlines[i].offset);bedesten.rotation.y=yaw;g.add(bedesten);
+    box(bedesten,width,height+2,depth,0,height/2-1,0,sandstone);
+    box(bedesten,width+.7,.5,depth+.7,0,height-.12,0,brick);
+    for(let row=0;row<rows;row++) for(let col=0;col<columns;col++) {
+      const x=(col-(columns-1)/2)*width/columns,z=(row-(rows-1)/2)*depth/rows;
+      column(bedesten,radius*.92,radius*.93,1.25,x,height+.62,z,brick);
+      dome(bedesten,radius,radius*.75,x,height+1.25,z);
+    }
+    for(const sign of [-1,1]) {
+      arch(bedesten,3.2,4.4,0,0,sign*(depth/2+.04),sign<0?Math.PI:0);
+      arch(bedesten,3.2,4.4,sign*(width/2+.04),0,0,sign*Math.PI/2);
+    }
+  });
+  for(const [index,aisle] of item.aisles.entries()) {
+    const width=index<2 ? 10.4 : 7.5;
+    const points=aisle.map(([x,y,z])=>[x,y+(index<2?12.6:10.4),z]);
+    for(let i=1;i<points.length;i++) {
+      const a=points[i-1],b=points[i];
+      const lower=([x,y,z])=>[x,y-3.1,z];
+      galleryRoof(g,lower(a),lower(b),width+7,1.1,tileRoof,false,1);
+      galleryRoof(g,lower(a),lower(b),width+6,.2,sandstone,false,10);
+      galleryRoof(g,a,b,width,.1,brick,false,3.2);
+      galleryRoof(g,a,b,width+.6,1.95,tileRoof,true);
+    }
+  }
+}
+
+function spiceBazaar(g,item) {
+  masonryOutline(g,item.outline,-2,11.1,sandstone);
+  for(const y of [.35,1.4,2.45,7.85]) masonryOutline(g,item.outline,y,.19,brick);
+  const joint=[0,9.3,0], arms=[[104,9.3,71],[51,9.3,-85]];
+  for(const [i,end] of arms.entries()) {
+    const width=i===0?24:28;
+    galleryRoof(g,joint,end,width,4.3,tileRoof);
+    const angle=Math.atan2(end[0],end[2]);
+    const u=Math.sin(angle),v=Math.cos(angle);
+    const portal=new T.Group();
+    portal.position.set(end[0]+u*.9,0,end[2]+v*.9);
+    portal.rotation.y=angle;g.add(portal);
+    box(portal,10.5,12,3,0,5,0,sandstone);
+    arch(portal,4.6,6.1,0,.25,1.52);
+    arch(portal,1.65,2.3,-3.3,6.45,1.52);
+    arch(portal,1.65,2.3,3.3,6.45,1.52);
+    const dx=-v,dz=u,len=Math.hypot(end[0],end[2]);
+    for(const side of [-1,1]) for(let s=10;s<len-9;s+=8) {
+      arch(g,1.13,2,s*u+side*dx*(width/2+.32),5.6,s*v+side*dz*(width/2+.32),
+        angle-side*Math.PI/2);
+    }
+  }
+  box(g,15,1.7,14,0,9.16,0,brick);
+  dome(g,7,3.5,0,10,0,tileRoof);
+}
+
+function yeniMosque(g,item) {
+  masonryOutline(g,item.outline,-2,7.9,sandstone,[item.courtyard]);
+  const mosque=new T.Group();
+  mosque.rotation.y=.76;g.add(mosque);
+  box(mosque,42,14,44,0,6,0,sandstone);
+  box(mosque,27,9,29,0,17.5,0,sandstone);
+  drum(mosque,9.2,3.6,0,22,0,sandstone);
+  dome(mosque,9.4,8.3,0,25.6,0);
+  column(mosque,.05,.25,1.4,0,34.25,0,gold);
+  for(const side of [-1,1]) {
+    for(const [x,z] of [[side*12.4,0],[0,side*13.3]]) {
+      drum(mosque,7,2.9,x,14.2,z,sandstone);
+      dome(mosque,7.15,6,x,17.1,z);
+    }
+    for(const z of [-15,15]) {
+      column(mosque,4.35,4.42,15.3,side*15,7.7,z,sandstone);
+      dome(mosque,4.5,3.9,side*15,15.3,z);
+    }
+    minaret(mosque,{x:side*21,z:-19,height:49+(side===1?1:0),radius:1.43,
+      balconies:[.40,.54,.68]});
+    box(mosque,5,6,28,side*16,3,-40,sandstone);
+    for(let z=-51;z<=-29;z+=5.6) {
+      dome(mosque,2.8,2.15,side*16,6,z);
+      arch(mosque,1.7,3.1,side*13.49,1,z,-side*Math.PI/2);
+    }
+    for(let z=-16;z<=16;z+=5.3) arch(mosque,1.38,3.35,side*21.04,6.5,z,side*Math.PI/2);
+  }
+  box(mosque,34,6.1,5,0,3,-54.5,sandstone);
+  for(let x=-13.6;x<=13.6;x+=5.45) dome(mosque,2.75,2.2,x,6.1,-54.5);
+  column(mosque,2.4,2.6,2.5,0,1.3,-41,sandstone);
+  dome(mosque,2.45,1.5,0,2.55,-41);
+}
+
 function batchLandmark(group) {
   const batches=new Map();
   const meshes=[];
@@ -230,6 +357,13 @@ export function landmark(item) {
       column(g,0,r*1.22,h*.17,0,h*.915,0,roof);
       break;
     }
+    case 'bazaar':
+      if(item.id==='grand') grandBazaar(g,item);
+      else spiceBazaar(g,item);
+      break;
+    case 'yeni':
+      yeniMosque(g,item);
+      break;
     case 'palace':
       topkapi(g,item.parts);
       break;
