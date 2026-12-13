@@ -2,6 +2,20 @@
 
 13 Aralık 2026, İstanbul saati. V1 `9042e9b`, V2 Pages `a127a32`, dünya verisi `6dac6d11a822c02b`. [Rubrik](rubric-method.md) · [V1](https://aatabarezz.github.io/marti-play/) · [V2](https://aatabarezz.github.io/marti-play-v2/)
 
+## Karaköy performans güncellemesi
+
+**Canlı V1 32,5/80 · canlı V2 53,5/80 · V2 +21 puan.** Arayüz ve deneyim iki sürümde 11,25/15. V2’nin farkına en büyük katkı tarihî detaydan (+4,50), kod kalitesinden (+3,75) ve harita ile konumlardan (+3,50) geliyor.
+
+| Eş Karaköy uçuşu | Medyan FPS | En yavaş %1 FPS |
+|---|---:|---:|
+| V1 yayın kopyası | 62,5 | 62,5 |
+| V2 yayın kopyası | 62,5 | 54,2 |
+| V2 yerel performans düzeltmesi | 62,5 | 58,0 |
+
+Her sonuç aynı Mac ve tarayıcıda üç 20 saniyelik koşunun ortancası. Yerel V2 yavaş karelerde 3,8 FPS kazandı. V1 ile 4,5 FPS fark kaldı. Üç yapı da bu rotada masaüstü 4/4 eşiğini karşıladı. Kısa tek rota testi, iki rota ve fiziksel mobil ölçüm gerektiren FPS satırını tamamlamıyor. Bu nedenle canlı rubrik toplamı 80 ağırlık üzerinden kalıyor. Yerel düzeltme henüz canlı oyuna aktarılmadı.
+
+[Eş açılar ve ham Karaköy ölçümleri](karakoy-fps.md)
+
 ## Rubrik puanları
 
 Puanlar ham / ağırlıklı biçimde verilir. Bu turda iskele ve kıyı gözlemleri güncellendi. Diğer satırlar önceki değerlendirmeden devralındı. Fiziksel mobil ölçüm eksik olduğu için FPS satırı ve 100 üzerinden kesin toplam açık.
