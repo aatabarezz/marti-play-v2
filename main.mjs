@@ -103,7 +103,7 @@ async function start() {
   const marker=new T.Mesh(new T.TorusGeometry(41,2,7,28),new T.MeshBasicMaterial({color:0xffd087}));
   scene.add(marker);
   const keys=new Set(), valid=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyS']);
-  addEventListener('keydown',event=>{if(valid.has(event.code)){event.preventDefault();keys.add(event.code);}});
+  addEventListener('keydown',event=>{if(!(event.target instanceof HTMLSelectElement) && valid.has(event.code)){event.preventDefault();keys.add(event.code);}});
   addEventListener('keyup',event=>keys.delete(event.code));
   addEventListener('blur',()=>keys.clear());
   for(const button of document.querySelectorAll('[data-key]')) {
@@ -119,10 +119,12 @@ async function start() {
   const params=new URLSearchParams(location.search);
   const testing=deterministic;
   const referenceView=params.get('view');
+  const streetView=referenceView==='balat' || referenceView==='zeyrek';
+  const still=testing && params.has('still');
   const viewpoints={
     hagia:[-220,117,875],blue:[-805,115,945],topkapi:[420,125,545],
     ufuk:[1850,300,-1060],strait:[2050,34,-1500],uskudar:[2350,142,-970],
-    adalar:[6900,310,14930]
+    adalar:[6900,310,14930],balat:[-3027,43,-1713],zeyrek:[-2404,61,-510]
   };
   let yaw,pitch,speed,checkpoint,bank;
   const position=new T.Vector3(), forward=new T.Vector3(), target=new T.Vector3();
@@ -132,9 +134,10 @@ async function start() {
     position.fromArray(Object.hasOwn(viewpoints,referenceView) ? viewpoints[referenceView] : [460,116,-580]);
     const focus=route.find(item=>item.id===referenceView) ||
       (['uskudar','strait'].includes(referenceView) ? route[4] : route[0]);
-    yaw=referenceView==='adalar' ? Math.PI : referenceView==='ufuk' ? .48 :
+    yaw=referenceView==='balat' ? -2.88 : referenceView==='zeyrek' ? 1.50 :
+      referenceView==='adalar' ? Math.PI : referenceView==='ufuk' ? .48 :
       Math.atan2(focus.position[0]-position.x,position.z-focus.position[1]);
-    pitch=0;speed=24;checkpoint=0;bank=0;keys.clear();
+    pitch=0;speed=streetView?12:24;checkpoint=0;bank=0;keys.clear();
     camera.position.set(position.x-12*Math.sin(yaw),position.y+5,position.z+12*Math.cos(yaw));
   }
   element('reset').addEventListener('click',reset);reset();
@@ -146,7 +149,7 @@ async function start() {
       frameIntervals.push(elapsed);
       if(frameIntervals.length>180) frameIntervals.shift();
     }
-    const dt=Math.max(0,Math.min(elapsed/1000,.05));frameMs=elapsed;
+    const dt=still ? 0 : Math.max(0,Math.min(elapsed/1000,.05));frameMs=elapsed;
     const turn=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
     const climb=Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown'));
     const throttle=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
@@ -174,7 +177,7 @@ async function start() {
     bird.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*Math.sin(seconds*8)*(.16+.10*Math.tanh(gust*.18));});
     ideal.copy(position).addScaledVector(forward,-14);ideal.y+=5.5;
     camera.position.lerp(ideal,1-Math.exp(-6*dt));
-    look.copy(position).addScaledVector(forward,45);look.y-=7;
+    look.copy(position).addScaledVector(forward,45);look.y-=streetView?2.5:7;
     camera.lookAt(look);
     sky.position.copy(camera.position);time.value=now/1000;
     const next=route[checkpoint];

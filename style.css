@@ -37,3 +37,8 @@ footer>span:first-child{display:none}.telemetry{right:14px;bottom:110px}.telemet
 .flight-options select:focus-visible{outline:2px solid #ffcd79;outline-offset:3px}
 .conditions-status{position:absolute;right:0;top:calc(100% + 5px);padding:3px 7px;border-radius:4px;background:#142b33ce;font-size:11px;white-space:nowrap;text-align:right}.conditions-status span{display:block}.conditions-status span+span{margin-top:2px}
 @media(max-width:450px){.flight-options{gap:4px;font-size:12px}.flight-options select,.flight-options button{padding:6px}.brand{letter-spacing:.12em}}
+
+@media(max-width:360px){
+  header{gap:6px}.flight-options{font-size:11px}
+  .flight-options select,.flight-options button{padding:5px 4px}.brand{letter-spacing:.08em}
+}
