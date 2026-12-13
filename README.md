@@ -11,3 +11,23 @@ Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defenc
 The yellow-legged gull calls are by Cedric MROCZKO, from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Yellow-legged_Gull_-_Larus_michahellis_michahellis.ogg). The trimmed, filtered mono excerpts in `audio/` retain the source [CC BY-SA 4.0 license](https://creativecommons.org/licenses/by-sa/4.0/).
 
 Weather data is from [Open-Meteo](https://open-meteo.com/). Astronomy Engine and Three.js are distributed under their bundled MIT notices.
+
+## Ekran görüntüleri
+
+![MARTI V2 İstanbul uçuşundan dokuz sahne](docs/v2/screenshots/istanbul.jpg)
+
+[İDO Yenikapı yanaşması](docs/v2/screenshots/ido-yenikapi.png) · [İDO Kadıköy yanaşması](docs/v2/screenshots/ido-kadikoy.png) · [V1 ve V2 aynı sahnelerde](docs/v2/screenshots/ayni-sahneler.jpg)
+
+## V2 geliştirme kaydı
+
+| Ölçüm | Değer |
+|---|---:|
+| Codex modeli | GPT-6.2 Sol |
+| Tamamlanan Codex turlarının toplam süresi | 1 saat 40 dk 32 sn |
+| Toplam model token’ı | 196.505.079 |
+| Girdi token’ı | 196.158.216 |
+| Önbellekten okunan girdi token’ı | 193.681.792 |
+| Çıktı token’ı | 346.863 |
+| Standart API fiyatlarıyla tahmini model maliyeti | **44,19 USD** |
+
+Kayıt, ilk ayrı V1/V2 yayınından sonra bu geliştirme sohbetinde tamamlanan 14 turu kapsar. Ölçüm aralığı 13 Aralık 2026, 16.05–19.03 TSİ. Süre, turlardaki test ve araç beklemelerini de içerir. Maliyet 754 model isteğinin ölçülen token’larına, kısa ve uzun bağlam için ilgili Standart API tarifeleri uygulanarak hesaplandı. Bu tutar Codex faturası, araç maliyeti veya barındırma gideri değildir. Son yayın ve README çalışması bu ölçüm aralığının dışındadır. [OpenAI model fiyatları](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
