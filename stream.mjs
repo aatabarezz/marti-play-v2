@@ -131,7 +131,7 @@ export function streamer(scene,world) {
     const i=Math.floor(x/world.size),j=Math.floor(z/world.size);
     return loaded.get(`${i}_${j}`)?.group.userData.ground?.(x-i*world.size,z-j*world.size) || 0;
   }
-  return {update,groundAt,setWindowLight:value=>{windowLight.value=value;},stats:()=>({active:loaded.size,pending:pending.size,errors,skyline:skylineState,
+  return {update,groundAt,cullDistant:camera=>distant?.cull(camera),setWindowLight:value=>{windowLight.value=value;},stats:()=>({active:loaded.size,pending:pending.size,errors,skyline:skylineState,
     facades:[...loaded.values()].reduce((n,item)=>n+item.group.userData.facades,0),
     bays:[...loaded.values()].reduce((n,item)=>n+item.group.userData.bays,0),
     near:[...loaded.values()].filter(item=>item.lod==='near').length})};

@@ -314,6 +314,7 @@ async function start() {
         `${Math.round(distance)} m · ${Math.abs(delta)<.14?'İleri':delta<0?'Sola dön':'Sağa dön'}`:
         'Boğazı keşfet';
     }
+    tiles.cullDistant(camera);
     renderer.render(scene,camera);
   });
   if(testing) window.martiDiagnostics=()=>({position:position.toArray(),yaw,checkpoint,frameMs,

@@ -12,7 +12,7 @@
 | V2 yayın kopyası | 62,5 | 54,2 |
 | V2 yerel performans düzeltmesi | 62,5 | 58,0 |
 
-Her sonuç aynı Mac ve tarayıcıda üç 20 saniyelik koşunun ortancası. Yerel V2 yavaş karelerde 3,8 FPS kazandı. V1 ile 4,5 FPS fark kaldı. Üç yapı da bu rotada masaüstü 4/4 eşiğini karşıladı. Kısa tek rota testi, iki rota ve fiziksel mobil ölçüm gerektiren FPS satırını tamamlamıyor. Bu nedenle canlı rubrik toplamı 80 ağırlık üzerinden kalıyor. Yerel düzeltme henüz canlı oyuna aktarılmadı.
+Her sonuç aynı Mac ve tarayıcıda üç 20 saniyelik koşunun ortancası. Yerel V2 yavaş karelerde 3,8 FPS kazandı. V1 ile 4,5 FPS fark kaldı. Üç yapı da bu rotada masaüstü 4/4 eşiğini karşıladı. Kısa tek rota testi, iki rota ve fiziksel mobil ölçüm gerektiren FPS satırını tamamlamıyor. Bu nedenle canlı rubrik toplamı 80 ağırlık üzerinden kalıyor. Düzeltme canlı V2’ye alındı. Yukarıdaki 58,0 FPS sonucu yayın öncesi yerel ölçüme aittir.
 
 [Eş açılar ve ham Karaköy ölçümleri](karakoy-fps.md)
 
