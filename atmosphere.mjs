@@ -34,13 +34,18 @@ const output=`
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 `;
-const swell=`
+export const swell=`
 vec3 waves(vec2 p) {
   p+=4.0*vec2(sin(p.y*.019+p.x*.008-clock*.12),sin(p.x*.022-p.y*.013+clock*.11));
   vec2 crosswind=vec2(-wind.y,wind.x);
   vec3 phase=vec3(dot(p,wind)*.23, dot(p,normalize(wind+.68*crosswind))*.37,
     dot(p,normalize(wind-.78*crosswind))*.54)-clock*vec3(1.5,1.9,2.3);
   return phase;
+}
+float seaHeight(vec2 p,vec2 center,float strength) {
+  float fade=1.-smoothstep(70.,220.,length(p-center));
+  float displacement=dot(sin(waves(p)),vec3(.24,.11,.055))*strength*fade;
+  return min(.31,displacement)-.33;
 }
 `;
 
@@ -102,10 +107,7 @@ export function environment(scene) {
         vec2 grid=position.xz;
         vec2 center=round(cameraPosition.xz/8.)*8.;
         vec2 p=center+sign(grid)*pow(abs(grid),vec2(3.))*52000.;
-        vec3 phase=waves(p);
-        float fade=1.-smoothstep(70.,220.,length(p-center));
-        float displacement=dot(sin(phase),vec3(.24,.11,.055))*waveStrength*fade;
-        world=vec3(p.x,min(.31,displacement)-.33,p.y);
+        world=vec3(p.x,seaHeight(p,center,waveStrength),p.y);
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
     fragmentShader:`
@@ -207,5 +209,5 @@ export function environment(scene) {
       (1-weather.cloud*.75);
     fill.intensity=.27+1.15*day;
   }
-  return {time,sky,update,updateSeaWind};
+  return {time,sky,update,updateSeaWind,marineUniforms:uniforms};
 }

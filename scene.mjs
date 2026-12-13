@@ -711,11 +711,84 @@ function germanFountain(g) {
   column(g,.05,.18,.72,0,9.07,0,gold);
 }
 
+function halicCrossing(g,item) {
+  const [[ax,az],[bx,bz]]=item.span;
+  const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
+  g.position.set((ax+bx)/2,0,(az+bz)/2);
+  g.rotation.y=-Math.atan2(dz,dx);
+  const metro=item.id==='halic-metro', floating=item.id==='ataturk-koprusu';
+  const deck=metro?14.5:floating?5.7:22;
+  const width=metro?14:floating?25:32;
+  box(g,length,metro?2.7:1.7,width,0,deck-1,0,dark);
+  box(g,length,.32,width,0,deck,0,lead);
+  for(const side of [-1,1]) {
+    box(g,length,.35,1.45,0,deck+.30,side*(width/2-.86),sandstone);
+    box(g,length,.12,.14,0,deck+1.21,side*(width/2-.37),lead);
+    for(let x=-length/2+6;x<length/2-4;x+=6) {
+      box(g,.19,.87,.16,x,deck+.78,side*(width/2-.37),lead);
+    }
+  }
+  if(metro) {
+    const tower=new T.MeshLambertMaterial({color:0xaaa59e,emissive:0xffb466,emissiveIntensity:0});
+    g.userData.towerFinish=tower;
+    const rig=new T.MeshLambertMaterial({color:0xd3ccc1});
+    const towerX=item.towersOnSpan.map(([x,z])=>
+      ((x-g.position.x)*dx+(z-g.position.z)*dz)/length);
+    const stationX=(towerX[0]+towerX[1])/2;
+    for(const [index,x] of towerX.entries()) {
+      const side=index===0?-1:1;
+      box(g,9,15,8,x,6.8,0,stone);
+      const mast=model(g,new T.CylinderGeometry(1.25,2.16,40.5,10),tower,x,34.65,0);
+      mast.rotation.z=side*.065;
+      for(const direction of [-1,1]) for(let i=0;i<7;i++) {
+        const from=new T.Vector3(x-side*.9,50.6-i*2.2,0);
+        const to=new T.Vector3(x+direction*(12+i*9.2),deck+.57,direction*3.9);
+        const cable=model(g,new T.CylinderGeometry(.105,.105,from.distanceTo(to),5),rig,
+          ...from.clone().lerp(to,.5));
+        cable.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),from.sub(to).normalize());
+      }
+    }
+    for(const side of [-1,1]) {
+      box(g,175,.45,3,stationX,deck+.48,side*5.5,sandstone);
+      const canopy=new T.Group();
+      canopy.position.set(stationX,deck+4.82,side*5.35);
+      canopy.rotation.x=side*.10;
+      box(canopy,119,.32,4.2,0,0,0,lead);
+      g.add(canopy);
+      for(let x=-55;x<=55;x+=10) box(g,.23,4.2,.23,x+stationX,deck+2.67,side*5.4,stone);
+      for(const track of [-.70,.70]) box(g,length,.12,.07,0,deck+.24,side*2+track,dark);
+    }
+    box(g,25,12,4,stationX,6.1,0,stone);
+  } else {
+    const count=floating?8:10;
+    for(let i=1;i<=count;i++) {
+      const x=(i/(count+1)-.5)*length;
+      if(floating) {
+        box(g,23,3.14,width-2,x,.8,0,lead);
+        box(g,9,3.9,width-5,x,3,0,stone);
+      } else {
+        for(const side of [-1,1]) box(g,5.8,deck-1,4.6,x,(deck-1)/2,side*width*.26,stone);
+        box(g,8.7,1.6,width-2,x,deck-3,0,parapetStone);
+      }
+    }
+    if(!floating) box(g,length,.72,.8,0,deck+.54,0,sandstone);
+  }
+}
+
 export function landmark(item) {
   const g=new T.Group();
   g.position.set(item.position[0],item.ground || 0,item.position[1]);
   g.rotation.y=item.yaw || 0;
   switch(item.kind) {
+    case 'halic-crossing': halicCrossing(g,item); break;
+    case 'kuleli':
+      box(g,116,15,25,0,6.5,0,sandstone);
+      for(const x of [-29.7,29.7]) {
+        box(g,9.5,24.6,8.4,x,12.3,-10,sandstone);
+        column(g,.1,2.6,16,x,33,-10,slate);
+      }
+      break;
+    case 'hilton-harbiye': box(g,100,36,21,0,17,0,palaceMarble); break;
     case 'arena': stadium(g); break;
     case 'suzer': suzerPlaza(g); break;
     case 'swissotel': swissotel(g); break;
@@ -788,9 +861,11 @@ export function landmark(item) {
       const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
       g.position.set((ax+bx)/2,0,(az+bz)/2); g.rotation.y=-Math.atan2(dz,dx);
       box(g,length,4,34,0,63,0,dark);
+      const towerFinish=new T.MeshLambertMaterial({color:0x706a64,emissive:0xff7741,emissiveIntensity:0});
+      g.userData.towerFinish=towerFinish;
       for(const x of [-length*.344,length*.344]) {
-        for(const z of [-17,17]) box(g,9,165,8,x,82.5,z);
-        box(g,8,7,42,x,143,0);
+        for(const z of [-17,17]) box(g,9,165,8,x,82.5,z,towerFinish);
+        box(g,8,7,42,x,143,0,towerFinish);
       }
       const cable=new T.LineBasicMaterial({color:0x665d56});
       for(const z of [-17,17]){
@@ -878,14 +953,100 @@ export function waterfront(features) {
 const ferryPaint = {
   hull: new T.MeshLambertMaterial({color:0x182631}),
   stripe: new T.MeshLambertMaterial({color:0x9b362c}),
-  windows: new T.MeshLambertMaterial({color:0x183943}),
   funnel: new T.MeshLambertMaterial({color:0xe8b13e}),
   motor: new T.MeshLambertMaterial({color:0x18628d}),
-  lifeRing: new T.MeshLambertMaterial({color:0xe76a30}),
-  wake: new T.MeshBasicMaterial({color:0xe8f7f3,transparent:true,opacity:.48,depthWrite:false,side:T.DoubleSide})
+  lifeRing: new T.MeshLambertMaterial({color:0xe76a30})
 };
 
-export function ferry(line) {
+export function ferryLighting() {
+  const warm=new T.Color(0xffbb72);
+  const windows=new T.MeshLambertMaterial({color:0x183943,emissive:warm,emissiveIntensity:0});
+  const glazing=new Set([windows]);
+  const glazingNames=new Set(['Dark marine glazing','Smoked panoramic glazing']);
+  const strength={value:0};
+  const lanterns=new T.ShaderMaterial({
+    uniforms:{strength},
+    transparent:true,
+    depthWrite:false,
+    vertexShader:`
+      attribute vec3 lampColor;
+      attribute vec3 sector;
+      varying vec3 color;
+      varying float alpha;
+      uniform float strength;
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.);
+        vec3 eye = cameraPosition - world.xyz;
+        vec2 heading = vec2(dot(eye,modelMatrix[0].xyz),dot(eye,modelMatrix[2].xyz));
+        heading /= max(length(heading),.001);
+        alpha = strength * smoothstep(sector.z-.045,sector.z+.015,dot(heading,sector.xy));
+        color = lampColor;
+        vec4 viewPosition = modelViewMatrix * vec4(position,1.);
+        gl_Position = projectionMatrix * viewPosition;
+        gl_PointSize = clamp(420. / max(8.,-viewPosition.z),3.,15.);
+      }`,
+    fragmentShader:`
+      varying vec3 color;
+      varying float alpha;
+      void main() {
+        float radius = length(gl_PointCoord-.5)*2.;
+        if(radius>=1. || alpha<.01) discard;
+        float core = 1.-smoothstep(.20,.44,radius);
+        float halo = (1.-smoothstep(.20,1.,radius))*.38;
+        gl_FragColor = vec4(color * (1.+core),alpha*max(core,halo));
+        #include <colorspace_fragment>
+      }`
+  });
+  lanterns.visible=false;
+  function update(value) {
+    strength.value=value;
+    lanterns.visible=value>.01;
+    for(const material of glazing) material.emissiveIntensity=value*.94;
+  }
+  return {
+    windows,update,
+    get level() { return strength.value; },
+    addGlazing(model) {
+      model.traverse(object=>{
+        const assigned=Array.isArray(object.material) ? object.material : [object.material];
+        for(const material of assigned) {
+          if(!glazingNames.has(material?.name)) continue;
+          material.emissive.copy(warm);
+          material.emissiveIntensity=strength.value*.94;
+          glazing.add(material);
+        }
+      });
+    },
+    addLanterns(boat,line) {
+      const [length,beam]=line.dimensions;
+      const ido=line.operator==='İDO', motor=line.operator==='Dentur Avrasya';
+      const sideY=ido?6.5:motor?4.7:8.1;
+      const mastY=ido?11.4:motor?7.4:16.8;
+      const sideX=beam*(ido?.49:.44);
+      // Boats face -Z. Port is local -X and starboard is local +X.
+      const lamps=[
+        [-sideX,sideY,-length*.19,0xff222f,-56.25,56.25],
+        [sideX,sideY,-length*.19,0x21ff6b,56.25,56.25],
+        [0,mastY,-length*.23,0xfff2d8,0,112.5],
+        [0,ido?3.9:motor?3.2:5.5,length*.47,0xfff2d8,180,67.5]
+      ];
+      const positions=[],colors=[],sectors=[];
+      for(const [x,y,z,color,center,width] of lamps) {
+        const angle=T.MathUtils.degToRad(center);
+        positions.push(x,y,z);
+        colors.push(...new T.Color(color).toArray());
+        sectors.push(Math.sin(angle),-Math.cos(angle),Math.cos(T.MathUtils.degToRad(width)));
+      }
+      const geometry=new T.BufferGeometry();
+      geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+      geometry.setAttribute('lampColor',new T.Float32BufferAttribute(colors,3));
+      geometry.setAttribute('sector',new T.Float32BufferAttribute(sectors,3));
+      boat.add(new T.Points(geometry,lanterns));
+    }
+  };
+}
+
+export function ferry(line,lighting) {
   const motor=line.operator==='Dentur Avrasya';
   const [length,beam]=line.dimensions;
   const root=new T.Group(), g=new T.Group();
@@ -903,15 +1064,15 @@ export function ferry(line) {
     box(g,width+.45,.24,depth+.75,0,y+2.57,0,feather);
     for(const side of [-1,1]) {
       for(let z=-depth/2+1.8;z<depth/2-1;z+=2.45) {
-        box(g,.10,.95,1.65,side*width/2,y+1.5,z,ferryPaint.windows);
+        box(g,.10,.95,1.65,side*width/2,y+1.5,z,lighting.windows);
       }
       box(g,.12,.22,depth,side*width/2,y+.62,0,motor?ferryPaint.motor:ferryPaint.funnel);
-      box(g,width*.83,.92,.10,0,y+1.61,side*depth/2,ferryPaint.windows);
+      box(g,width*.83,.92,.10,0,y+1.61,side*depth/2,lighting.windows);
     }
   }
   const bridgeY=motor?5.5:10.3;
   box(g,beam*.52,1.85,length*.14,0,bridgeY,-length*.25,feather);
-  box(g,beam*.46,.76,.10,0,bridgeY+.15,-length*.32,ferryPaint.windows);
+  box(g,beam*.46,.76,.10,0,bridgeY+.15,-length*.32,lighting.windows);
   for(const side of [-1,1]) {
     for(const z of [-length*.19,length*.19]) {
       const ring=model(g,new T.TorusGeometry(.42,.10,6,12),ferryPaint.lifeRing,side*beam*.42,motor?3.1:5,z);
@@ -924,15 +1085,7 @@ export function ferry(line) {
   }
   column(g,.06,.13,motor?3.4:5,0,bridgeY+2,-length*.24,feather);
   batchLandmark(g);
-  root.userData.wake=[];
-  for(const side of [-1,1]) {
-    const wake = new T.BufferGeometry();
-    wake.setAttribute('position',new T.Float32BufferAttribute([
-      side*beam*.18,0,length*.44,side*13,0,length*.5+52,side*9,0,length*.5+52,
-      side*beam*.18,0,length*.44,side*9,0,length*.5+52,side*beam*.09,0,length*.51
-    ],3));
-    root.userData.wake.push(model(root,wake,ferryPaint.wake,0,.28,0));
-  }
+  lighting.addLanterns(root,line);
   root.userData.setBoarding=boardingGangway(root,beam,line.operator==='İDO'?2.36:motor?2:3.55);
   root.name=line.vessel;
   return root;

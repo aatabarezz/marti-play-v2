@@ -171,7 +171,7 @@ function dockingPreview(entry,seconds) {
   return ferryPosition([approach,departure],time);
 }
 
-export function ferryTraffic(scene,createVessel,{demo=false,prepareVessel,idoSchedule=scheduledIdo}={}) {
+export function ferryTraffic(scene,createVessel,{demo=false,prepareVessel,createEffects,idoSchedule=scheduledIdo}={}) {
   const lines=ferryLines.map(line=>{
     const curve=ferryCurve(line);
     return {line,curve,distances:berthDistances(curve),length:curve.getLength(),fleet:[],trips:[]};
@@ -185,6 +185,7 @@ export function ferryTraffic(scene,createVessel,{demo=false,prepareVessel,idoSch
     if(!fleet[slot]) {
       const boat=createVessel(line);
       scene.add(boat);
+      boat.userData.effects=createEffects?.(line);
       fleet[slot]=boat;
     }
     const boat=fleet[slot];
@@ -193,16 +194,13 @@ export function ferryTraffic(scene,createVessel,{demo=false,prepareVessel,idoSch
     curve.getTangentAt(progress,tangent);
     boat.rotation.y=Math.atan2(-tangent.x,-tangent.z);
     boat.position.y=.08+.09*Math.sin(seconds*1.6+slot);
-    animate(boat,speed,quay,seconds);
+    boat.userData.setBoarding?.(quay,seconds);
     return boat;
   }
-  function animate(boat,speed,quay,seconds) {
-    boat.userData.setBoarding?.(quay,seconds);
-    for(const wake of boat.userData.wake) wake.visible=speed>1.25;
-  }
-  function show(line,boat,speed,quay,seconds,player) {
+  function show(line,boat,speed,quay,seconds,player,wind) {
     const distanceSquared=boat.position.distanceToSquared(player);
     boat.visible=distanceSquared<4200**2;
+    boat.userData.effects?.update(boat,speed,seconds,distanceSquared,wind);
     if(prepareVessel && line.model && !boat.userData.requestedModel &&
        distanceSquared<530**2 && (demo||seconds>8||line.operator==='İDO')) {
       boat.userData.requestedModel=true;
@@ -210,38 +208,40 @@ export function ferryTraffic(scene,createVessel,{demo=false,prepareVessel,idoSch
     }
     active.push({line,boat,speed,docked:!!quay});
   }
-  function updateIdo(seconds,player,now) {
+  function updateIdo(seconds,player,now,wind) {
     const running=new Set();
     for(const {id,line,position,rotation,speed,quay} of idoSchedule(now)) {
       const key=`${id}/${line.model}`;
       running.add(key);
       let boat=idoFleet.get(key);
       if(position.distanceToSquared(player)>4200**2) {
-        if(boat) boat.visible=false;
+        if(boat) {boat.visible=false;boat.userData.effects?.hide();}
         continue;
       }
       if(!boat) {
         boat=createVessel(line);
         scene.add(boat);
+        boat.userData.effects=createEffects?.(line);
         idoFleet.set(key,boat);
       }
       boat.position.copy(position);
       boat.position.y=.08+.09*Math.sin(seconds*1.6);
       boat.rotation.y=rotation;
-      animate(boat,speed,quay,seconds);
-      show(line,boat,speed,quay,seconds,player);
+      boat.userData.setBoarding?.(quay,seconds);
+      show(line,boat,speed,quay,seconds,player,wind);
     }
     for(const [key,boat] of idoFleet) if(!running.has(key)) {
       for(const part of boat.children) {
         if(part===boat.userData.hull&&boat.userData.model) continue;
         part.traverse(object=>object.geometry?.dispose());
       }
+      boat.userData.effects?.dispose();
       boat.removeFromParent();
       idoFleet.delete(key);
     }
   }
   return {
-    update(seconds,player,now=new Date()) {
+    update(seconds,player,now=new Date(),wind) {
       if(!demo&&Math.floor(now.getTime()/1000)!==lastClockSecond) {
         lastClockSecond=Math.floor(now.getTime()/1000);
         clock=serviceClock(now);
@@ -258,7 +258,7 @@ export function ferryTraffic(scene,createVessel,{demo=false,prepareVessel,idoSch
       }
       active.length=0;
       lines.forEach((entry,index)=>{
-        for(const boat of entry.fleet) boat.visible=false;
+        for(const boat of entry.fleet) {boat.visible=false;boat.userData.effects?.hide();}
         if(demo==='baris' && index!==1) return;
         const positions=demo==='dock'?
           (index===0?[dockingPreview(entry,seconds)]:[]):demo?[{distance:([.03,.24,.31][index]*entry.length+seconds*cruiseSpeed)%entry.length,speed:cruiseSpeed}]:
@@ -270,10 +270,10 @@ export function ferryTraffic(scene,createVessel,{demo=false,prepareVessel,idoSch
           if(quay&&berths.has(quay)) return;
           if(quay) berths.add(quay);
           const boat=plot(entry,slot,state,seconds);
-          show(entry.line,boat,speed,quay,seconds,player);
+          show(entry.line,boat,speed,quay,seconds,player,wind);
         });
       });
-      if(!demo) updateIdo(seconds,player,now);
+      if(!demo) updateIdo(seconds,player,now,wind);
     },
     stats() {
       return active.map(({line,boat,speed,docked})=>({

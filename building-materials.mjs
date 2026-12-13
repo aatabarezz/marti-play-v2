@@ -11,7 +11,7 @@ float carved(float field, float aa) {
 }
 `;
 
-export function facadeMaterial() {
+export function facadeMaterial(windowLight) {
   const material=new T.MeshLambertMaterial({color:0xffffff,side:T.DoubleSide});
   material.onBeforeCompile=shader=>{
     shader.vertexShader=`
@@ -26,12 +26,17 @@ export function facadeMaterial() {
       facadeSpec=wallSpec;
       facadeDepth=-mvPosition.z;
     `);
+    shader.uniforms.windowLight=windowLight;
     shader.fragmentShader=`
+      uniform float windowLight;
       varying vec2 facadeUV;
       varying vec4 facadeSpec;
       varying float facadeDepth;
       ${hash}
-    `+shader.fragmentShader.replace('#include <color_fragment>',`
+    `+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      totalEmissiveRadiance+=windowEmission;
+    `).replace('#include <color_fragment>',`
       #include <color_fragment>
       float lengthM=max(.1,facadeSpec.x), floors=facadeSpec.y, seed=facadeSpec.z;
       float variation=noiseKey(vec2(seed,48.));
@@ -52,7 +57,8 @@ export function facadeMaterial() {
       float u=facadeUV.x, story=facadeUV.y, floorLevel=floor(story);
       float setback=1.-smoothstep(.6,2.6,floors-story);
       vec3 color=plaster*(.96 + .04*smoothstep(0.,floors,story));
-      float viewDetail=1.-smoothstep(100.,340.,facadeDepth);
+      vec3 windowEmission=vec3(0.);
+      float viewDetail=1.-smoothstep(100.,mix(340.,480.,windowLight),facadeDepth);
       if(viewDetail>.01) {
         float vertical=fract(story);
         float aa=max(.015,min(.11,fwidth(story)*.65));
@@ -92,6 +98,12 @@ export function facadeMaterial() {
           float horizontalRail=carved(abs(v-.54)-.017,aa);
           color=mix(color,trim,max(verticalRail,horizontalRail)*opening*viewDetail*.82);
           bool door=floorLevel<1. && (timber || historic) && lively>.72;
+          if(!door && lively>.73 && column>=0. && column<count) {
+            float frame=max(verticalRail,horizontalRail);
+            vec3 lamp=mix(vec3(1.,.49,.16),vec3(.79,.73,.51),variation);
+            windowEmission=lamp*windowLight*opening*(1.-frame*.94)*viewDetail
+              *mix(.55,1.12,noiseKey(vec2(seed+77.,floorLevel+column*13.)));
+          }
           if(door) {
             float doorMask=carved(max(center-.20,max(.032-v,v-.72)),aa);
             float jamb=carved(max(center-.242,max(.013-v,v-.76)),aa);

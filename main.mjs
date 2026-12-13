@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {ferry,gull,landmark,waterfront} from './scene.mjs';
+import {ferry,ferryLighting,gull,landmark,waterfront} from './scene.mjs';
 import {environment} from './atmosphere.mjs';
 import {downwind, fetchWeather, istanbulTime, offline, previewDate, previews, skyPositions} from './conditions.mjs';
 import {streamer} from './stream.mjs';
@@ -7,6 +7,8 @@ import {flightAudio,windSchedule} from './wind.mjs';
 import {ferryTraffic} from './ferries.mjs';
 import {refreshableIdo} from './ido.mjs';
 import {gullFlocks} from './flock.mjs';
+import {landmarkLighting} from './landmark-lighting.mjs';
+import {vesselEffects} from './vessel-effects.mjs';
 
 const element=id=>document.getElementById(id);
 function fail(error) {
@@ -49,7 +51,9 @@ async function start() {
   renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();fail(Error('WebGL context lost'));});
   renderer.domElement.addEventListener('webglcontextrestored',()=>{element('error').hidden=true;});
   const camera=new T.PerspectiveCamera(64,1,.5,world.skyline?52000:14500);
-  const {time,sky,update:relight,updateSeaWind}=environment(scene);
+  const {time,sky,update:relight,updateSeaWind,marineUniforms}=environment(scene);
+  const tiles=streamer(scene,world);
+  const marineLights=ferryLighting();
   const mode=element('conditions');
   const report=element('weather');
   const windReport=element('wind');
@@ -68,6 +72,9 @@ async function start() {
     windHeading.fromArray(downwind(activeWeather.bearing));
     bodies=skyPositions(date,world.origin);
     relight(bodies,activeWeather);
+    const lighting=1-T.MathUtils.smoothstep(bodies.sun.altitude,-5,4);
+    tiles.setWindowLight(lighting);
+    marineLights.update(lighting);
     const weatherLabel=selected!=='live' ? 'Gösterim' : weather ?
       'Hava '+istanbulTime.format(new Date(weather.sampledAt*1000)) : 'Örnek hava';
     report.textContent=istanbulTime.format(date)+' · '+weatherLabel;
@@ -107,7 +114,6 @@ async function start() {
     void setSound(!soundRequested);
   });
   renderer.domElement.addEventListener('pointerdown',flightGesture,{once:true});
-  const tiles=streamer(scene,world);
   const params=new URLSearchParams(location.search);
   const referenceView=params.get('view');
   const flock=gullFlocks(scene,tiles.groundAt,sound,{demo:referenceView==='martilar'});
@@ -116,7 +122,7 @@ async function start() {
   const objects=world.landmarks.map(item=>landmark(item));scene.add(...objects);
   const nearbyModels=new Map();
   const loadedModels=new Set();
-  const landmarkLighting=[];
+  const architectureLights=landmarkLighting(scene,world.landmarks,objects,world.waterfront || []);
   let prepareFerry;
   if(world.models.length) {
     const loader=import('three/addons/loaders/GLTFLoader.js').then(({GLTFLoader})=>new GLTFLoader());
@@ -129,7 +135,10 @@ async function start() {
     const ferryModels=new Map();
     prepareFerry=(id,boat)=>{
       if(!world.models.includes(id)) return;
-      if(!ferryModels.has(id)) ferryModels.set(id,load(id).catch(error=>{
+      if(!ferryModels.has(id)) ferryModels.set(id,load(id).then(model=>{
+        marineLights.addGlazing(model);
+        return model;
+      }).catch(error=>{
         console.warn(`Using procedural ${id}`,error);
         return null;
       }));
@@ -144,24 +153,12 @@ async function start() {
       replace('gull',bird.shape,model);
       bird.wings=['WingLeft','WingRight'].map(name=>model.getObjectByName(name)).filter(Boolean);
     }).catch(error=>console.warn('Using procedural gull',error));
-    function lightExterior(id,group) {
-      if(!['hagia','blue','topkapi'].includes(id)) return;
-      const fixtures=id==='topkapi'?[[-68,-30], [114,-84]]:[[-42,47], [58,-37]];
-      for(const [x,z] of fixtures) {
-        const light=new T.SpotLight(id==='blue'?0xffde9a:0xffbc72,2600,113,.58,.61,2);
-        light.position.set(x,2,z);
-        light.target.position.set(x*.26,id==='topkapi'?7:22,z*.27);
-        light.visible=false;
-        group.add(light,light.target);
-        landmarkLighting.push({group,light});
-      }
-    }
     world.landmarks.forEach((item,index)=>{
       if(!world.models.includes(item.id)) return;
       const object=objects[index];
       const activate=()=>load(item.id).then(model=>{
         replace(item.id,object,model);
-        lightExterior(item.id,object);
+        architectureLights.addGlazing(model);
       })
         .catch(error=>console.warn(`Using procedural ${item.name}`,error));
       if(item.id==='galata') void activate();
@@ -170,7 +167,7 @@ async function start() {
   }
   const fleetPreview=referenceView==='yanasma'?'dock':referenceView==='baris-manco'?'baris':
     referenceView==='vapurlar'&&(deterministic||params.has('gosterim'));
-  const ferries=ferryTraffic(scene,ferry,{demo:fleetPreview,prepareVessel:prepareFerry,idoSchedule:deterministic?undefined:refreshableIdo()});
+  const ferries=ferryTraffic(scene,line=>ferry(line,marineLights),{demo:fleetPreview,prepareVessel:prepareFerry,createEffects:vesselEffects(scene,marineUniforms),idoSchedule:deterministic?undefined:refreshableIdo()});
   const route=['topkapi','hagia','blue','grand','spice','yeni','galata','maiden','beylerbeyi','bridge','rumeli','anadolu']
     .map(id=>world.landmarks.find(item=>item.id===id));
   const marker=new T.Mesh(new T.TorusGeometry(41,2,7,28),new T.MeshBasicMaterial({color:0xffd087}));
@@ -191,6 +188,8 @@ async function start() {
   resize();addEventListener('resize',resize);
   const testing=deterministic;
   const cityViews={
+    kuleli:[-245,61,43],'hilton-harbiye':[-156,63,-72],
+    'halic-metro':[207,82,178],'ataturk-koprusu':[180,76,190],'halic-koprusu':[260,105,205],
     tupras:[320,108,230],suzer:[250,85,160],swissotel:[270,55,180],
     galataport:[225,85,300],'galataport-cruise':[240,75,285],
     camlica:[-870,165,410],tersane:[0,79,270],koc:[-135,46,155],
@@ -202,6 +201,7 @@ async function start() {
   const viewpoints={
     hagia:[-220,117,875],blue:[-805,115,945],topkapi:[420,125,545],
     ufuk:[1850,300,-1060],strait:[2050,34,-1500],uskudar:[2350,142,-970],
+    bridge:[3248,145,-2621],'galata-koprusu':[-530,47,-478],
     grand:[-1505,110,685],spice:[-1280,70,-347],yeni:[-920,75,-475],
     beylerbeyi:[4440,75,-3440],rumeli:[6440,106,-7620],anadolu:[6590,72,-7630],adalar:[6900,310,14930],balat:[-3027,43,-1713],zeyrek:[-2404,61,-510],martilar:[460,31,-475],haydarpasa:[2740,34,2150],'haydarpasa-iskele':[2810,12,2126],vapurlar:[2860,25,2240],yanasma:[-461,27,-730],'baris-manco':[1175,36,305],ido:[2755,18,2547],'ido-damen':[2755,18,2547],'ido-yenikapi':[-2240,18,1580]
   };
@@ -218,7 +218,7 @@ async function start() {
     const focus=route[referenceStop] || world.landmarks.find(item=>item.id===referenceView) ||
       (['uskudar','strait'].includes(referenceView) ? route.find(item=>item.id==='maiden') : route[0]);
     yaw=referenceView==='balat' || referenceView==='martilar' ? -2.88 : referenceView==='zeyrek' ? 1.50 :
-      referenceView==='ido-yenikapi' ? .80 : ['ido','ido-damen'].includes(referenceView) ? 2.30 : referenceView==='baris-manco' ? -1.51 : referenceView==='yanasma' ? -1.69 : referenceView==='vapurlar' ? -2.57 : referenceView==='adalar' ? Math.PI : referenceView==='ufuk' ? .48 :
+      referenceView==='galata-koprusu' ? -1.47 : referenceView==='ido-yenikapi' ? .80 : ['ido','ido-damen'].includes(referenceView) ? 2.30 : referenceView==='baris-manco' ? -1.51 : referenceView==='yanasma' ? -1.69 : referenceView==='vapurlar' ? -2.57 : referenceView==='adalar' ? Math.PI : referenceView==='ufuk' ? .48 :
       Math.atan2(focus.position[0]-position.x,position.z-focus.position[1]);
     pitch=0;speed=slowView?12:24;checkpoint=Math.max(0,referenceStop);bank=0;keys.clear();resetWind();
     camera.position.set(position.x-12*Math.sin(yaw),position.y+5,position.z+12*Math.cos(yaw));
@@ -272,7 +272,7 @@ async function start() {
     sky.position.copy(camera.position);time.value=now/1000;
     flockSeconds+=Math.max(0,Math.min(elapsed/1000,.25));
     flock.update(flockSeconds,position,yaw);
-    ferries.update(flockSeconds,position);
+    ferries.update(flockSeconds,position,new Date(),windVelocity);
     const next=route[checkpoint];
     marker.visible=Boolean(next);
     if(next) {
@@ -285,9 +285,7 @@ async function start() {
     if (now>=updateAt) {
       updateAt=now+95;tiles.update(position);
       for(const object of objects) object.visible=object.position.distanceToSquared(position)<3900**2;
-      for(const {group,light} of landmarkLighting) {
-        light.visible=bodies.sun.altitude<-4 && group.position.distanceToSquared(position)<630**2;
-      }
+      architectureLights.update(marineLights.level,position);
       for(const [object,{activate,range}] of nearbyModels) {
         if(object.position.distanceToSquared(position)>range**2) continue;
         nearbyModels.delete(object);
@@ -308,7 +306,7 @@ async function start() {
     renderer.render(scene,camera);
   });
   if(testing) window.martiDiagnostics=()=>({position:position.toArray(),yaw,checkpoint,frameMs,
-    conditions:{mode:mode.value,bodies,...activeWeather},ground:tiles.groundAt(position.x,position.z),windVelocity:windVelocity.toArray(),gustFraction,surgeFraction,
+    conditions:{mode:mode.value,bodies,nightLighting:marineLights.level,...activeWeather},ground:tiles.groundAt(position.x,position.z),windVelocity:windVelocity.toArray(),gustFraction,surgeFraction,
     audio:{playing:sound.playing(),rms:sound.rms(),clips:sound.clips()},flock:flock.stats(),ferries:ferries.stats(),models:[...loadedModels],groundSpeed,frames:[...frameIntervals],renderer:renderer.info.render.calls,coverage:world.coverage, ...tiles.stats()});
 }
 start().catch(fail);
