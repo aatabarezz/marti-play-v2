@@ -30,17 +30,21 @@ Weather data is from [Open-Meteo](https://open-meteo.com/). Astronomy Engine and
 
 [Güncel V1 ve V2 rubrik karşılaştırması](docs/v2/rubric-iskele.md)
 
+## Karaköy FPS karşılaştırması
+
+[V1](docs/v2/screenshots/karakoy-fps-v1.png) · [V2 düzeltme öncesi](docs/v2/screenshots/karakoy-fps-v2-once.png) · [V2 yerel düzeltme](docs/v2/screenshots/karakoy-fps-v2-sonra.png) · [Ölçümler](docs/v2/karakoy-fps.md)
+
 ## V2 geliştirme kaydı
 
-| Ölçüm | Önceki kayıt | Sonraki tamamlanan turlar | Birikimli |
+| Ölçüm | İlk kayıt | Sonraki tamamlanan turlar | Birikimli |
 |---|---:|---:|---:|
-| Codex turları | 14 | 5 | 19 |
-| Toplam süre | 1 saat 40 dk 32 sn | 0 saat 35 dk 16 sn | **2 saat 15 dk 48 sn** |
-| Model istekleri | 754 | 383 | 1.137 |
-| Toplam model token’ı | 196.505.079 | 93.102.127 | 289.607.206 |
-| Girdi token’ı | 196.158.216 | 92.969.291 | 289.127.507 |
-| Önbellekten okunan girdi token’ı | 193.681.792 | 92.041.856 | 285.723.648 |
-| Çıktı token’ı | 346.863 | 132.836 | 479.699 |
-| Standart API tarifesiyle tahmini model maliyeti | 44,19 USD | 19,94 USD | **64,13 USD** |
+| Codex turları | 14 | 7 | 21 |
+| Toplam süre | 1 saat 40 dk 32 sn | 0 saat 54 dk 53 sn | **2 saat 35 dk 25 sn** |
+| Model istekleri | 754 | 496 | 1.250 |
+| Toplam model token’ı | 196.505.079 | 105.708.417 | 302.213.496 |
+| Girdi token’ı | 196.158.216 | 105.552.418 | 301.710.634 |
+| Önbellekten okunan girdi token’ı | 193.681.792 | 104.404.608 | 298.086.400 |
+| Çıktı token’ı | 346.863 | 155.999 | 502.862 |
+| Standart API tarifesiyle tahmini model maliyeti | 44,19 USD | 21,85 USD | **66,04 USD** |
 
-GPT-6.2 Sol. Kayıt, ilk ayrı V1/V2 yayınından sonra 13 Aralık 2026’da 16.05–20.43 TSİ arasında tamamlanan turları kapsar. Süre, araç ve test beklemeleriyle birlikte tamamlanan turların toplamıdır. Tahmin, her isteğin ölçülen token’larına kısa veya uzun bağlam tarifesi uygulanarak hesaplanmıştır. Açık yayın ve doğrulama turu, araç giderleri ve barındırma bu kaydın kapsamı dışındadır. Tutar Codex faturası değildir. [OpenAI model fiyatları](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
+GPT-6.2 Sol. Kayıt, ilk ayrı V1/V2 yayınından sonra 13 Aralık 2026’da 16.05–21.12 TSİ arasında tamamlanan 21 turu kapsar. Süre, araç ve test beklemeleriyle birlikte tamamlanan turların toplamıdır. Tahmin, ölçülen token’lara kısa veya uzun bağlam için Standart API tarifesi uygulanarak hesaplandı. Bu belgelerin güncellendiği açık tur, araç giderleri ve barındırma hesap dışında. Tutar Codex faturası değildir. [OpenAI model fiyatları](https://developers.openai.com/api/docs/models/gpt-6.2-sol)

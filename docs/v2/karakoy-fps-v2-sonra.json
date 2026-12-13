@@ -1,0 +1,42 @@
+{
+  "runs": {
+    "V2": {
+      "karakoy": [
+        {
+          "fps": [
+            62.5,
+            47.8
+          ],
+          "frames": 1228,
+          "draw": 107,
+          "triangles": 1327501
+        },
+        {
+          "fps": [
+            62.5,
+            62.5
+          ],
+          "frames": 1247,
+          "draw": 108,
+          "triangles": 1327463
+        },
+        {
+          "fps": [
+            62.5,
+            58
+          ],
+          "frames": 1238,
+          "draw": 108,
+          "triangles": 1327667
+        }
+      ]
+    }
+  },
+  "visual": {},
+  "ui": {
+    "V2": {
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+      "errors": []
+    }
+  }
+}
