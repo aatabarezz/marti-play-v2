@@ -116,7 +116,12 @@ export function environment(scene) {
       vec2 channel(vec2 p) {
         // Approximate the southern Bosphorus axis in MARTI's east/south meter grid.
         float z=p.y;
-        float x=mix(5544.,4233.,clamp((z+5232.)/1837.,0.,1.));
+        float upstream=-z;
+        float x=5220.+350.*clamp((upstream-5232.)/1158.,0.,1.);
+        x+=975.*clamp((upstream-6390.)/1308.,0.,1.);
+        x-=145.*clamp((upstream-7698.)/1802.,0.,1.);
+        x+=770.*clamp((upstream-9500.)/1000.,0.,1.);
+        x-=987.*clamp((z+5232.)/1837.,0.,1.);
         x-=1377.*clamp((z+3395.)/1280.,0.,1.);
         x-=1260.*clamp((z+2115.)/1336.,0.,1.);
         x-=84.*clamp((z+779.)/1781.,0.,1.);
@@ -152,7 +157,7 @@ export function environment(scene) {
         color+=vec3(.30,.41,.63)*moonGlint*smoothstep(0.,.10,moon.y)*(1.-daylight)*(1.-coverage*.8);
         vec2 stream=channel(p);
         float current=(1.-smoothstep(320.,820.,abs(stream.x)))*
-          smoothstep(-6400.,-5100.,stream.y)*(1.-smoothstep(-300.,2100.,stream.y));
+          smoothstep(-11200.,-10000.,stream.y)*(1.-smoothstep(-300.,2100.,stream.y));
         // Advect narrow streaks downstream at the assumed 1.5 m/s surface speed.
         float currentDetail=current*(1.-smoothstep(800.,2600.,dist));
         if(currentDetail>.001) {

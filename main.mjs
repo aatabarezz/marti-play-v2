@@ -98,7 +98,7 @@ async function start() {
       replace(objects[index],model);
     }).catch(error=>console.warn('Using procedural Galata',error));
   }
-  const route=['topkapi','hagia','blue','grand','spice','yeni','galata','maiden','bridge']
+  const route=['topkapi','hagia','blue','grand','spice','yeni','galata','maiden','beylerbeyi','bridge','rumeli','anadolu']
     .map(id=>world.landmarks.find(item=>item.id===id));
   const marker=new T.Mesh(new T.TorusGeometry(41,2,7,28),new T.MeshBasicMaterial({color:0xffd087}));
   scene.add(marker);
@@ -124,7 +124,8 @@ async function start() {
   const viewpoints={
     hagia:[-220,117,875],blue:[-805,115,945],topkapi:[420,125,545],
     ufuk:[1850,300,-1060],strait:[2050,34,-1500],uskudar:[2350,142,-970],
-    grand:[-1505,110,685],spice:[-1280,70,-347],yeni:[-920,75,-475],adalar:[6900,310,14930],balat:[-3027,43,-1713],zeyrek:[-2404,61,-510]
+    grand:[-1505,110,685],spice:[-1280,70,-347],yeni:[-920,75,-475],
+    beylerbeyi:[4440,75,-3440],rumeli:[6440,106,-7620],anadolu:[6590,72,-7630],adalar:[6900,310,14930],balat:[-3027,43,-1713],zeyrek:[-2404,61,-510]
   };
   let yaw,pitch,speed,checkpoint,bank;
   const position=new T.Vector3(), forward=new T.Vector3(), target=new T.Vector3();

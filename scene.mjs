@@ -303,6 +303,105 @@ function yeniMosque(g,item) {
   dome(mosque,2.45,1.5,0,2.55,-41);
 }
 
+const palaceMarble=new T.MeshLambertMaterial({color:0xe7dbc4});
+const fortressStone=new T.MeshLambertMaterial({color:0x9e927d});
+const parapetStone=new T.MeshLambertMaterial({color:0xb5a68a});
+
+function beylerbeyiPalace(g,item) {
+  masonryOutline(g,item.outline,-2.8,15.4,palaceMarble);
+  masonryOutline(g,item.outline,12.55,.55,stone);
+  const front=new T.Group();front.rotation.y=.64;g.add(front);
+  box(front,67,1.1,2.2,0,1.05,-21.5,stone);
+  box(front,65,.38,1.5,0,6.12,-21.58,parapetStone);
+  box(front,65,.6,2.25,0,11.7,-21.7,palaceMarble);
+  for(const sign of [-1,1]) {
+    for(const x of [3.2,8.0,12.0,16.0,21.4,26.0,30.1]) {
+      const z=x>6 && x<18.1 ? -24.24 : -21.24;
+      for(const y of [2.1,7.45]) {
+        box(front,2.2,3.5,.4,sign*x,y+1.55,z+.07,stone);
+        arch(front,1.54,2.77,sign*x,y+.12,z-.18,Math.PI);
+        box(front,2.25,.2,.8,sign*x,y+.05,z-.38,palaceMarble);
+      }
+    }
+    for(const x of [6.15,18.1]) {
+      column(front,.22,.29,10.3,sign*x,6.6,-24.32,palaceMarble);
+      box(front,1,.6,1.2,sign*x,11.68,-24.32,stone);
+    }
+    box(front,12.4,.85,1.66,sign*12.1,12.26,-24.28,palaceMarble);
+    for(let x=7.3;x<=17.6;x+=1.45) box(front,.25,.66,.6,sign*x,12.94,-24.48,stone);
+  }
+  arch(front,2.5,3.9,0,1.05,-21.43,Math.PI);
+  arch(front,1.75,3.26,0,7.0,-21.43,Math.PI);
+  box(front,8,.34,3,0,.32,-23.1,stone);
+
+  for(const p of item.kiosks) {
+    const kiosk=new T.Group();kiosk.position.fromArray(p);g.add(kiosk);
+    model(kiosk,new T.CylinderGeometry(6.5,6.5,6.1,8),palaceMarble,0,2.9,0);
+    model(kiosk,new T.CylinderGeometry(.45,7.1,4.45,8),lead,0,8.12,0);
+    column(kiosk,.045,.24,1.05,0,10.85,0,gold);
+    for(let i=0;i<8;i++) {
+      const a=(i+.5)*Math.PI/4;
+      arch(kiosk,1.7,2.95,Math.sin(a)*6.03,1.9,Math.cos(a)*6.03,a);
+    }
+  }
+}
+
+function castleWall(g,a,b,width,height) {
+  const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz);
+  if(length<.25) return;
+  const yaw=Math.atan2(dx,dz);
+  const geometry=new T.BoxGeometry(width,height+2,length+.5).translate(0,height/2-1,length/2);
+  const positions=geometry.attributes.position;
+  for(let i=0;i<positions.count;i++) positions.setY(i,positions.getY(i)+positions.getZ(i)/length*(b[1]-a[1]));
+  geometry.computeVertexNormals();
+  model(g,geometry,fortressStone,...a).rotation.y=yaw;
+  for(let t=1.30;t<length-.33;t+=2.6) {
+    const u=t/length;
+    box(g,Math.min(width,.78),.88,1.15,
+      a[0]+dx*u,a[1]+(b[1]-a[1])*u+height+.34,a[2]+dz*u,parapetStone).rotation.y=yaw;
+  }
+}
+
+function defenseTower(g,{position,radius,height},sides=16) {
+  const [x,y,z]=position;
+  model(g,new T.CylinderGeometry(radius,radius*1.035,height+1.4,sides),
+    fortressStone,x,y+height/2-.7,z);
+  model(g,new T.CylinderGeometry(radius*1.025,radius,.62,sides),parapetStone,x,y+height-.38,z);
+  model(g,new T.CylinderGeometry(radius*.80,radius*.80,.12,sides),dark,x,y+height+.02,z);
+  const count=Math.max(12,Math.round(Math.PI*radius*2/2.2));
+  for(let i=0;i<count;i++) {
+    const angle=i/count*Math.PI*2;
+    const crenel=box(g,1.0,1.15,.86,
+      x+Math.sin(angle)*radius*.96,y+height+.57,z+Math.cos(angle)*radius*.96,parapetStone);
+    crenel.rotation.y=angle;
+  }
+  for(let i=0;i<sides;i+=3) {
+    const a=(i+.5)*Math.PI*2/sides;
+    for(const level of [.36,.69]) arch(g,.40,1.8,x+Math.sin(a)*radius*.994,
+      y+height*level,z+Math.cos(a)*radius*.994,a);
+  }
+}
+
+function straitFortress(g,item) {
+  if(item.id==='rumeli') {
+    for(let i=1;i<item.enclosure.length;i++) castleWall(g,item.enclosure[i-1],item.enclosure[i],3.8,7);
+    item.towers.forEach((tower,i)=>defenseTower(g,tower,i===1?12:20));
+  } else {
+    for(const wall of item.wallPaths) for(let i=1;i<wall.length;i++) castleWall(g,wall[i-1],wall[i],1.95,6.4);
+    masonryOutline(g,item.outline,-2.5,25.5,fortressStone);
+    masonryOutline(g,item.outline,22.6,.45,parapetStone);
+    for(let i=1;i<item.outline.length;i++) {
+      const [x,z]=item.outline[i-1], [a,b]=item.outline[i];
+      const length=Math.hypot(a-x,b-z);
+      for(let t=.7;t<length-.3;t+=1.6) {
+        const ratio=t/length;
+        box(g,.65,1.02,.82,x+(a-x)*ratio,23.49,z+(b-z)*ratio,parapetStone).rotation.y=Math.atan2(a-x,b-z);
+      }
+    }
+    item.towers.forEach(tower=>defenseTower(g,tower,12));
+  }
+}
+
 function batchLandmark(group) {
   const batches=new Map();
   const meshes=[];
@@ -363,6 +462,12 @@ export function landmark(item) {
       break;
     case 'yeni':
       yeniMosque(g,item);
+      break;
+    case 'coastal-palace':
+      beylerbeyiPalace(g,item);
+      break;
+    case 'fortress':
+      straitFortress(g,item);
       break;
     case 'palace':
       topkapi(g,item.parts);
