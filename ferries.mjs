@@ -6,25 +6,59 @@ export const ferryLines = [
     name: 'Kadıköy – Karaköy – Eminönü',
     operator: 'Şehir Hatları',
     vessel: 'Paşabahçe',
-    points: [[3080,2370],[2910,2410],[2620,2310],[2440,2260],[1710,1560],[970,560],[620,-330],[-170,-474],[-600,-590],[-748,-519],[-744,-430],[-530,-424],[190,-350],[853,84],[1480,1100],[2510,2300],[2980,2460]]
+    stops: [0, 15, 25],
+    quays: [[3237,2441],[-597,-713],[-752,-280]],
+    dimensions: [73.84,12.98],
+    points: [
+      [3240,2414],[3283,2407],[3304,2390],[3292,2360],[3150,2350],[2910,2410],
+      [2620,2310],[2440,2260],[1710,1560],[970,560],[620,-330],[-170,-474],
+      [-450,-570],[-550,-643],[-570,-678],[-575,-713],[-566,-749],[-551,-760],
+      [-488,-720],[-500,-660],[-557,-551],[-660,-439],[-754,-385],[-766,-357],
+      [-766,-329],[-749,-311],[-708,-308],[-663,-328],[-530,-424],[190,-350],
+      [853,84],[1480,1100],[2510,2300],[2980,2420],[3120,2403],[3200,2419],
+    ]
   },
   {
     name: 'Kadıköy – Beşiktaş',
     operator: 'Şehir Hatları',
     vessel: 'Barış Manço',
-    points: [[3030,2540],[2900,2440],[2630,2350],[1800,1650],[1130,650],[1090,-290],[1620,-910],[1910,-1740],[1920,-2500],[1850,-2690],[1730,-2610],[1760,-2240],[1750,-1560],[1510,-980],[1020,-310],[1040,690],[1630,1680],[2390,2320],[2590,2390],[2870,2450],[2980,2560]]
+    stops: [0, 15],
+    quays: [[3154,2580],[1823,-2782]],
+    dimensions: [64.4,12.2],
+    points: [
+      [3151,2564],[3112,2579],[3060,2584],[3025,2540],[2900,2440],[2630,2350],
+      [1800,1650],[1130,650],[1090,-290],[1620,-910],[1910,-1740],[1920,-2500],
+      [1775,-2690],[1783,-2723],[1812,-2741],[1841,-2763],[1873,-2786],[1910,-2767],
+      [1917,-2700],[1760,-2240],[1750,-1560],[1510,-980],[1020,-310],[1040,690],
+      [1630,1680],[2390,2320],[2590,2390],[2870,2440],[3050,2530],[3105,2547],
+      [3194,2518],[3215,2525],[3209,2539],[3189,2551],
+    ]
   },
   {
     name: 'Üsküdar – Beşiktaş',
     operator: 'Dentur Avrasya',
     vessel: 'Yolcu motoru',
-    points: [[2530,-1470],[2370,-1590],[2180,-2000],[2070,-2530],[1990,-2780],[1910,-2740],[1960,-2440],[2050,-2050],[2270,-1590],[2460,-1410]]
+    stops: [0, 10],
+    quays: [[2678,-1469],[2006,-2922]],
+    dimensions: [34,8.8],
+    points: [
+      [2663,-1489],[2643,-1487],[2616,-1482],[2530,-1470],[2370,-1590],[2180,-2000],
+      [2070,-2530],[2048,-2810],[2050,-2875],[2036,-2896],[2006,-2910],[1989,-2900],
+      [1987,-2870],[1960,-2440],[2050,-2050],[2270,-1590],[2490,-1510],[2604,-1529],
+      [2665,-1538],[2690,-1526],[2680,-1506],
+    ]
   }
 ];
 
+export function ferryHull([length,beam]) {
+  return [[0,-.5],[.31,-.40],[.46,-.29],[.5,-.05],[.49,.32],[.39,.46],[.24,.5],
+    [-.24,.5],[-.39,.46],[-.49,.32],[-.5,-.05],[-.46,-.29],[-.31,-.40]]
+    .map(([x,z])=>[x*beam,z*length]);
+}
+
 export function ferryCurve(line) {
   const curve = new CatmullRomCurve3(line.points.map(([x,z])=>new Vector3(x,0,z)),true);
-  curve.arcLengthDivisions = 600;
+  curve.arcLengthDivisions = curve.points.length*90;
   return curve;
 }
 
@@ -60,8 +94,10 @@ function berthDistances(curve) {
 function tripSchedule(index, distances, weekend, holiday) {
   const saturday=weekend==='Sat', sunday=weekend==='Sun';
   const schedules=index===0?goldenHornTimes:index===1?besiktasTimes:null;
-  const stops=index===0?[[0,8,10],[8,10,distances.length-1]]:
-    index===1?[[0,9],[9,distances.length-1]]:[[0,4],[4,distances.length-1]];
+  const [firstPort,secondPort,thirdPort]=ferryLines[index].stops;
+  const end=distances.length-1;
+  const stops=index===0?[[firstPort,secondPort,thirdPort],[secondPort,thirdPort,end]]:
+    [[firstPort,secondPort],[secondPort,end]];
   const schedule=schedules?.map(rows=>rows.map(row=>row.split('/'))) || [
     ringTimes(sunday||holiday?'06:20':'06:10','00:45').map(second=>[second]),
     ringTimes(sunday||holiday?'06:30':'06:20','01:00').map(second=>[second])
@@ -77,25 +113,36 @@ function tripSchedule(index, distances, weekend, holiday) {
     const legs=[];
     let time=start;
     for(let i=1;i<ports.length;i++) {
-      const origin=distances[ports[i-1]], destination=distances[ports[i]];
-      const metres=destination-origin;
-      const ramp=Math.min(38,Math.sqrt(metres*38/cruiseSpeed));
-      const peak=cruiseSpeed*ramp/38;
-      const duration=metres/peak+ramp;
-      const arrival=time+duration;
-      legs.push({time,arrival,origin,destination,ramp,peak});
-      time=Math.max(arrival+dwell,i===1&&ports.length===3?clockSeconds(middle,true):0);
+      const port=ports[i]===end?firstPort:ports[i];
+      const quay=ferryLines[index].quays[ferryLines[index].stops.indexOf(port)];
+      const leg=sailingLeg(time,distances[ports[i-1]],distances[ports[i]],quay);
+      legs.push(leg);
+      time=leg.arrival+dwell;
     }
-    return [{key:`${direction}/${row}`,start,end:time,legs}];
+    const lastLeg=legs.at(-1);
+    // Keep the same vessel through its berth stay and its exit maneuver.
+    const exit=sailingLeg(time,lastLeg.destination,lastLeg.destination+420);
+    legs.push(exit);
+    return [{key:`${direction}/${row}`,start,end:exit.arrival,legs}];
   }));
 }
 
+function sailingLeg(time,origin,destination,quay=null) {
+  const metres=destination-origin;
+  const ramp=Math.min(72,Math.sqrt(metres*72/cruiseSpeed));
+  const peak=cruiseSpeed*ramp/72;
+  const arrival=time+metres/peak+ramp;
+  return {time,arrival,origin,destination,ramp,peak,quay};
+}
+
 function ferryPosition(legs,second) {
-  const leg=legs.find(({arrival})=>second<=arrival) || legs.at(-1);
+  const following=legs.findIndex(({arrival})=>second<=arrival);
+  const index=following<0?legs.length-1:following;
+  const leg=legs[index];
   const {time,arrival,origin,destination,ramp,peak}=leg;
   const elapsed=second-time;
   const remaining=arrival-second;
-  if(elapsed<0) return {distance:origin,speed:0};
+  if(elapsed<0) return {distance:origin,speed:0,quay:legs[index-1]?.quay};
   if(remaining<0) return {distance:destination,speed:0};
   if(elapsed<ramp) return {distance:origin+peak*elapsed**2/(2*ramp),speed:peak*elapsed/ramp};
   if(remaining<ramp) return {distance:destination-peak*remaining**2/(2*ramp),speed:peak*remaining/ramp};
@@ -111,6 +158,16 @@ function serviceClock(date) {
   };
 }
 
+function dockingPreview(entry,seconds) {
+  const berth=entry.distances[entry.line.stops[1]];
+  const approach=sailingLeg(0,berth-240,berth,entry.line.quays[1]);
+  const departure=sailingLeg(approach.arrival+dwell,berth,berth+420);
+  const phase=seconds%65;
+  const time=phase<19?approach.arrival-19+phase:
+    phase<39?approach.arrival+(phase-19)*30:departure.time+phase-39;
+  return ferryPosition([approach,departure],time);
+}
+
 export function ferryTraffic(scene,createVessel,{demo=false}={}) {
   const lines=ferryLines.map(line=>{
     const curve=ferryCurve(line);
@@ -119,7 +176,7 @@ export function ferryTraffic(scene,createVessel,{demo=false}={}) {
   let serviceDay, lastClockSecond, clock;
   const tangent=new Vector3();
   const active=[];
-  function plot(entry,slot,distance,speed,seconds) {
+  function plot(entry,slot,{distance,speed,quay},seconds) {
     const {line,curve,length,fleet}=entry;
     if(!fleet[slot]) {
       const boat=createVessel(line);
@@ -132,6 +189,7 @@ export function ferryTraffic(scene,createVessel,{demo=false}={}) {
     curve.getTangentAt(progress,tangent);
     boat.rotation.y=Math.atan2(-tangent.x,-tangent.z);
     boat.position.y=.08+.09*Math.sin(seconds*1.6+slot);
+    boat.userData.setBoarding?.(quay,seconds);
     for(const wake of boat.userData.wake) wake.visible=speed>1.25;
     return boat;
   }
@@ -154,22 +212,24 @@ export function ferryTraffic(scene,createVessel,{demo=false}={}) {
       active.length=0;
       lines.forEach((entry,index)=>{
         for(const boat of entry.fleet) boat.visible=false;
-        const positions=demo?[{distance:([.03,.24,.31][index]*entry.length+seconds*cruiseSpeed)%entry.length,speed:cruiseSpeed}]:
+        const positions=demo==='dock'?
+          (index===0?[dockingPreview(entry,seconds)]:[]):demo?[{distance:([.03,.24,.31][index]*entry.length+seconds*cruiseSpeed)%entry.length,speed:cruiseSpeed}]:
           entry.trips.filter(({start,end,offset})=>second+offset>=start&&second+offset<end)
             .map(({legs,offset})=>ferryPosition(legs,second+offset));
         const berths=new Set();
-        positions.forEach(({distance,speed},slot)=>{
-          if(speed===0&&berths.has(distance)) return;
-          if(speed===0) berths.add(distance);
-          const boat=plot(entry,slot,distance,speed,seconds);
+        positions.forEach((state,slot)=>{
+          const {speed,quay}=state;
+          if(quay&&berths.has(quay)) return;
+          if(quay) berths.add(quay);
+          const boat=plot(entry,slot,state,seconds);
           boat.visible=boat.position.distanceToSquared(player)<4200**2;
-          active.push({line:entry.line,boat,speed});
+          active.push({line:entry.line,boat,speed,docked:!!quay});
         });
       });
     },
     stats() {
-      return active.map(({line,boat,speed})=>({
-        name:line.name,operator:line.operator,vessel:line.vessel,speed,
+      return active.map(({line,boat,speed,docked})=>({
+        name:line.name,operator:line.operator,vessel:line.vessel,speed,docked,heading:boat.rotation.y,
         position:boat.position.toArray(),visible:boat.visible
       }));
     }

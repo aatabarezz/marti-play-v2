@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {ferryHull} from './ferries.mjs';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const stone=new T.MeshLambertMaterial({color:0xe2c49f});
 const roof=new T.MeshLambertMaterial({color:0x5e7776});
@@ -635,12 +636,9 @@ const ferryPaint = {
 
 export function ferry(line) {
   const motor=line.operator==='Dentur Avrasya';
-  const large=line.vessel==='Paşabahçe';
-  const length=motor?34:large?73.84:64.4;
-  const beam=motor?8.8:large?12.98:12.2;
+  const [length,beam]=line.dimensions;
   const g=new T.Group();
-  const hull=[[0,-.5],[.31,-.40],[.46,-.29],[.5,-.05],[.49,.32],[.39,.46],[.24,.5],[-.24,.5],[-.39,.46],[-.49,.32],[-.5,-.05],[-.46,-.29],[-.31,-.40]]
-    .map(([x,z])=>[x*beam,z*length]);
+  const hull=ferryHull(line.dimensions);
   masonryOutline(g,hull,-.55,.72,ferryPaint.stripe);
   masonryOutline(g,hull,.17,motor?1.75:3.2,ferryPaint.hull);
   masonryOutline(g,hull,motor?1.9:3.34,.24,feather);
@@ -682,6 +680,40 @@ export function ferry(line) {
     ],3));
     g.userData.wake.push(model(g,wake,ferryPaint.wake,0,.28,0));
   }
+  g.userData.setBoarding=boardingGangway(g,beam,motor?2:3.55);
   g.name=line.vessel;
   return g;
+}
+
+function boardingGangway(boat,beam,deck) {
+  const boarding = new T.Group();
+  boarding.visible=false;
+  boat.add(boarding);
+  const platform=box(boarding,1.65,.15,1,0,0,0,lead);
+  const people=[dark,tileRoof,roof].map((material,index)=>{
+    const person=new T.Group();
+    column(person,.18,.20,1.14,0,.61,0,material);
+    model(person,new T.SphereGeometry(.15,8,5),sandstone,0,1.37,0);
+    boarding.add(person);
+    return {person,offset:index/3};
+  });
+  const onPier=new T.Vector3(), onDeck=new T.Vector3(), across=new T.Vector3();
+  const axis=new T.Vector3(0,0,1), up=new T.Vector3(0,1,0);
+  return (quay,seconds)=>{
+    boarding.visible=Boolean(quay);
+    if(!quay) return;
+    onPier.set(quay[0],1.16,quay[1]);
+    boat.worldToLocal(onPier);
+    onDeck.set(Math.sign(onPier.x)*beam*.48,deck,0);
+    across.subVectors(onPier,onDeck);
+    platform.scale.z=across.length();
+    platform.position.copy(onDeck).addScaledVector(across,.5);
+    platform.quaternion.setFromUnitVectors(axis,across.normalize());
+    across.crossVectors(up,across);
+    for(const [index,{person,offset}] of people.entries()) {
+      const progress=(seconds*.18+offset)%1;
+      person.position.lerpVectors(onDeck,onPier,index===1?1-progress:progress)
+        .addScaledVector(across,index===1?-.40:.36);
+    }
+  };
 }

@@ -77,6 +77,7 @@ async function start() {
     weather=await fetchWeather(world.origin).catch(()=>null);
     updateConditions();
   }
+  if(new URLSearchParams(location.search).get('view')==='yanasma') mode.value='day';
   mode.addEventListener('change',()=>{updateConditions();resetWind();});
   updateConditions();
   const deterministic=new URLSearchParams(location.search).has('diagnostics');
@@ -109,7 +110,7 @@ async function start() {
   const params=new URLSearchParams(location.search);
   const referenceView=params.get('view');
   const flock=gullFlocks(scene,tiles.groundAt,sound,{demo:referenceView==='martilar'});
-  const ferries=ferryTraffic(scene,ferry,{demo:referenceView==='vapurlar'&&(deterministic||params.has('gosterim'))});
+  const ferries=ferryTraffic(scene,ferry,{demo:referenceView==='yanasma'?'dock':referenceView==='vapurlar'&&(deterministic||params.has('gosterim'))});
   scene.add(waterfront(world.waterfront || []));
   const bird=gull();scene.add(bird.root);
   const objects=world.landmarks.map(item=>landmark(item));scene.add(...objects);
@@ -149,13 +150,13 @@ async function start() {
   };
   resize();addEventListener('resize',resize);
   const testing=deterministic;
-  const slowView=['balat','zeyrek','martilar','haydarpasa','vapurlar'].includes(referenceView);
+  const slowView=['balat','zeyrek','martilar','haydarpasa','vapurlar','yanasma'].includes(referenceView);
   const still=testing && params.has('still');
   const viewpoints={
     hagia:[-220,117,875],blue:[-805,115,945],topkapi:[420,125,545],
     ufuk:[1850,300,-1060],strait:[2050,34,-1500],uskudar:[2350,142,-970],
     grand:[-1505,110,685],spice:[-1280,70,-347],yeni:[-920,75,-475],
-    beylerbeyi:[4440,75,-3440],rumeli:[6440,106,-7620],anadolu:[6590,72,-7630],adalar:[6900,310,14930],balat:[-3027,43,-1713],zeyrek:[-2404,61,-510],martilar:[460,31,-475],haydarpasa:[2740,34,2150],vapurlar:[2860,25,2240]
+    beylerbeyi:[4440,75,-3440],rumeli:[6440,106,-7620],anadolu:[6590,72,-7630],adalar:[6900,310,14930],balat:[-3027,43,-1713],zeyrek:[-2404,61,-510],martilar:[460,31,-475],haydarpasa:[2740,34,2150],vapurlar:[2860,25,2240],yanasma:[-461,27,-730]
   };
   let yaw,pitch,speed,checkpoint,bank;
   const position=new T.Vector3(), forward=new T.Vector3(), target=new T.Vector3();
@@ -167,7 +168,7 @@ async function start() {
     const focus=route[referenceStop] || world.landmarks.find(item=>item.id===referenceView) ||
       (['uskudar','strait'].includes(referenceView) ? route.find(item=>item.id==='maiden') : route[0]);
     yaw=referenceView==='balat' || referenceView==='martilar' ? -2.88 : referenceView==='zeyrek' ? 1.50 :
-      referenceView==='vapurlar' ? -2.57 : referenceView==='adalar' ? Math.PI : referenceView==='ufuk' ? .48 :
+      referenceView==='yanasma' ? -1.69 : referenceView==='vapurlar' ? -2.57 : referenceView==='adalar' ? Math.PI : referenceView==='ufuk' ? .48 :
       Math.atan2(focus.position[0]-position.x,position.z-focus.position[1]);
     pitch=0;speed=slowView?12:24;checkpoint=Math.max(0,referenceStop);bank=0;keys.clear();resetWind();
     camera.position.set(position.x-12*Math.sin(yaw),position.y+5,position.z+12*Math.cos(yaw));
@@ -181,7 +182,7 @@ async function start() {
       frameIntervals.push(elapsed);
       if(frameIntervals.length>180) frameIntervals.shift();
     }
-    const dt=still ? 0 : Math.max(0,Math.min(elapsed/1000,.05));frameMs=elapsed;
+    const dt=still||referenceView==='yanasma' ? 0 : Math.max(0,Math.min(elapsed/1000,.05));frameMs=elapsed;
     const turn=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
     const climb=Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown'));
     const throttle=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
